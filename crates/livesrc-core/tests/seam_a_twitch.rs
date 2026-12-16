@@ -257,9 +257,13 @@ async fn shorthand_twitch_room_is_lowercased_by_twitch() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unknown_shorthand_platform_lists_supported_ids() {
     let s = replay("live");
-    let err = extract(&s, "huya:660000", Selection::All)
+    let err = extract(&s, "nopeplatform:660000", Selection::All)
         .await
         .unwrap_err();
     assert_eq!(err.category(), livesrc_core::Category::UnsupportedInput);
-    assert!(err.to_string().contains("twitch"), "err: {}", err);
+    assert!(
+        err.to_string().contains("twitch") && err.to_string().contains("huya"),
+        "err: {}",
+        err
+    );
 }

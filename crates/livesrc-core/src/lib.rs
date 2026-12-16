@@ -5,6 +5,7 @@ mod bilibili;
 mod douyu;
 pub mod error;
 pub mod hls;
+mod huya;
 pub mod model;
 mod platform;
 pub mod session;
@@ -14,6 +15,7 @@ mod twitch;
 pub use douyu::compute_auth as douyu_compute_auth;
 
 pub use error::{Category, Error};
+pub use huya::build_anticode;
 pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection, Stream};
 pub use session::Session;
 
@@ -84,6 +86,7 @@ pub async fn extract(
     // Single registry: add a platform = new module + one line here.
     let platforms: Vec<Arc<dyn platform::Platform>> = vec![
         Arc::new(twitch::Twitch),
+        Arc::new(huya::Huya),
         Arc::new(douyu::Douyu),
         Arc::new(bilibili::Bilibili),
     ];
