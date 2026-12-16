@@ -1,0 +1,11 @@
+use crate::error::Error;
+use crate::model::{Extraction, Selection};
+use crate::session::Session;
+use async_trait::async_trait;
+
+#[async_trait]
+pub trait Platform: Send + Sync {
+    /// Return Some(room identifier) if this URL belongs to this platform.
+    fn match_url(&self, url: &str) -> Option<String>;
+    async fn extract(&self, session: &Session, room_id: &str, selection: &Selection) -> Result<Extraction, Error>;
+}

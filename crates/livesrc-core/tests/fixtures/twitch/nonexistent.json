@@ -1,0 +1,10 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://gql.twitch.tv/gql",
+  "body_contains": "StreamMetadata",
+  "status": 200,
+  "headers": [],
+  "body": "[{\"data\": {\"user\": null}, \"extensions\": {\"durationMilliseconds\": 4, \"requestID\": \"01M9ZD5YY458SXQFEM560TD4FM\", \"operationName\": \"StreamMetadata\"}}, {\"data\": {\"user\": null}, \"extensions\": {\"durationMilliseconds\": 5, \"requestID\": \"01M9ZD5YY458SXQFEM560TD4FM\", \"operationName\": \"ComscoreStreamingQuery\"}}]"
+ }
+]
