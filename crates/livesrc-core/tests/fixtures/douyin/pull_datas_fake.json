@@ -1,0 +1,18 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://ttwid.bytedance.com/ttwid/union/register/",
+  "body_contains": "union",
+  "status": 200,
+  "headers": [],
+  "body": "{}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://live.douyin.com/webcast/room/web/enter/",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"data\":{\"data\":[{\"id_str\":\"1000000000000000002\",\"status\":2,\"title\":\"双画面测试\",\"owner\":{\"nickname\":\"测试主播\",\"web_rid\":\"1000000002\",\"sec_uid\":\"MS4wLjABAAAA9pUY-icB9iKizowhE9xXmUpowiNsYihGYFHuVz_DS4g\"},\"stream_url\":{\"pull_datas\":{\"second\":{\"stream_data\":\"{\\\"data\\\":{\\\"origin\\\":{\\\"main\\\":{\\\"flv\\\":\\\"https://pull-flv-l13.douyincdn.com/stage/stream-1000000000000000002_or4.flv?unique_id=stream-1000000000000000002_4_flv_hd\\\"}},\\\"hd\\\":{\\\"main\\\":{\\\"flv\\\":\\\"https://pull-flv-l13.douyincdn.com/stage/stream-1000000000000000002_hd.flv?unique_id=stream-1000000000000000002_2_flv_hd\\\"}}}}\"}},\"live_core_sdk_data\":{\"pull_data\":{\"options\":{\"qualities\":[{\"sdk_key\":\"origin\",\"name\":\"蓝光\"},{\"sdk_key\":\"hd\",\"name\":\"超清\"}]},\"stream_data\":\"{\\\"data\\\":{\\\"origin\\\":{\\\"main\\\":{\\\"flv\\\":\\\"https://pull-flv-l13.douyincdn.com/stage/stream-1000000000000000002_or4.flv?unique_id=stream-1000000000000000002_4_flv_or4\\\"}},\\\"hd\\\":{\\\"main\\\":{\\\"flv\\\":\\\"https://pull-flv-l13.douyincdn.com/stage/stream-1000000000000000002_hd.flv?unique_id=stream-1000000000000000002_2_flv_hd\\\"}}}}\"}}}}],\"user\":{\"nickname\":\"测试主播\",\"sec_uid\":\"MS4wLjABAAAA9pUY-icB9iKizowhE9xXmUpowiNsYihGYFHuVz_DS4g\"},\"prompts\":\"\"},\"extra\":{\"now\":1700000000000},\"status_code\":0}"
+ }
+]
