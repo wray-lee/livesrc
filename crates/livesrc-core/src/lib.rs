@@ -22,7 +22,6 @@ pub use config::{
     cookie_for_platform, domain_matches, parse_netscape, resolve_proxy, Config, PLATFORM_DOMAINS,
 };
 pub use error::{Category, Error};
-pub use huya::build_anticode;
 pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection, Stream};
 pub use session::Session;
 pub use transport::{

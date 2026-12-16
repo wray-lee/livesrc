@@ -103,11 +103,25 @@ fn parse_http_date(s: &str) -> Option<i64> {
 
 /// Keep only acf_* and dy_did pairs from a cookie header; drop everything else (incl. LTP0).
 pub fn filtered_cookie(cookie: &str) -> String {
+    let mut seen_dy_did = false;
+    let mut seen_acf_did = false;
     cookie
         .split(';')
         .filter_map(|p| {
             let p = p.trim();
             let name = p.split('=').next()?.trim();
+            if name == "dy_did" {
+                if seen_dy_did {
+                    return None;
+                }
+                seen_dy_did = true;
+            }
+            if name == "acf_did" {
+                if seen_acf_did {
+                    return None;
+                }
+                seen_acf_did = true;
+            }
             if name.starts_with("acf_") || name == "dy_did" {
                 Some(p.to_string())
             } else {
@@ -268,13 +282,22 @@ impl Douyu {
             })
             .await?;
         check_status(resp.status, &resp.body, "douyu alias")?;
-        // mobile page embeds "rid":<digits> in its page context JSON
+        // mobile page embeds "rid":<digits> in its page context JSON; anchor there
+        // so an unrelated "rid" elsewhere in the page cannot win.
         let body = &resp.body;
-        if let Some(i) = body.find("\"rid\"") {
-            let tail = &body[i..];
+        let anchor = body
+            .find("vike_pageContext")
+            .map(|i| i + "vike_pageContext".len())
+            .or_else(|| body.find("roomInfo").map(|i| i + "roomInfo".len()))
+            .unwrap_or(0);
+        let scoped = &body[anchor..];
+        if let Some(i) = scoped.find("\"rid\"") {
+            let tail = &scoped[i..];
             let digits: String = tail
                 .trim_start_matches(|c: char| c != ':')
                 .trim_start_matches(':')
+                .trim()
+                .trim_matches('"')
                 .chars()
                 .take_while(|c| c.is_ascii_digit())
                 .collect();
@@ -593,6 +616,21 @@ fn url_identity(url: &str) -> String {
     base.to_string()
 }
 
+/// Quality named by the rate the server actually returned, not the requested
+/// tier (anonymous requests for a higher tier are downgraded server-side).
+fn quality_for_rate(multirates: &[Multirate], rate: i64, fallback: &Quality) -> Quality {
+    multirates
+        .iter()
+        .find(|m| m.rate == rate)
+        .map(|m| Quality {
+            name: m.name.clone(),
+            rank: m.rate * 1000 + m.bit.unwrap_or(0),
+            bitrate_bps: m.bit.map(|b| (b * 1000) as u64),
+            codec: None,
+        })
+        .unwrap_or_else(|| fallback.clone())
+}
+
 fn stream_headers() -> HashMap<String, String> {
     let mut h = HashMap::new();
     h.insert("Referer".to_string(), REFERER_ROOT.to_string());
@@ -638,10 +676,21 @@ impl Platform for Douyu {
         };
         let cred = session.credentials.get("douyu").map(|c| filtered_cookie(c));
         let did = device_id(session);
-        let cookie = match &cred {
-            Some(f) if !f.is_empty() => Some(format!("dy_did={}; acf_did={}; {}", did, did, f)),
-            _ => Some(format!("dy_did={}; acf_did={}", did, did)),
-        };
+        // dy_did/acf_did are emitted once from the device id; drop them from the
+        // credential remainder so a credential carrying them cannot repeat them.
+        let rest: Vec<&str> = cred
+            .as_deref()
+            .unwrap_or("")
+            .split(';')
+            .map(|p| p.trim())
+            .filter(|p| !p.starts_with("dy_did=") && !p.starts_with("acf_did="))
+            .filter(|p| !p.is_empty())
+            .collect();
+        let cookie = Some(if rest.is_empty() {
+            format!("dy_did={0}; acf_did={0}", did)
+        } else {
+            format!("dy_did={0}; acf_did={0}; {1}", did, rest.join("; "))
+        });
         let room = self.fetch_room(session, &rid, cookie.as_deref()).await?;
         if room.live_status != LiveStatus::Live {
             return Ok(Extraction {
@@ -740,14 +789,18 @@ impl Platform for Douyu {
                         )));
                     }
                 };
-                // Reuse discovery cell when it already is the requested (rate,line).
-                let play = if rate == 0 && cdn_req == disc.rtmp_cdn && filter.format.is_none() {
-                    disc.clone()
-                } else {
-                    self.play_once(session, &rid, &did, cookie.as_deref(), rate, &cdn_req)
-                        .await?
-                };
-                let mut streams = vec![make_stream(target, &line_name, &play.url)];
+                // Reuse discovery cell only when the server actually returned the
+                // requested rate on that line (discovery asks rate 0, which may
+                // be downgraded; reusing it for the requested tier would mislabel).
+                let play =
+                    if disc.rate == rate && cdn_req == disc.rtmp_cdn && filter.format.is_none() {
+                        disc.clone()
+                    } else {
+                        self.play_once(session, &rid, &did, cookie.as_deref(), rate, &cdn_req)
+                            .await?
+                    };
+                let actual = quality_for_rate(&disc.multirates, play.rate, target);
+                let mut streams = vec![make_stream(&actual, &line_name, &play.url)];
                 if let Some(f) = filter.format {
                     streams.retain(|s| s.format == f);
                     if streams.is_empty() {
@@ -779,14 +832,17 @@ impl Platform for Douyu {
                             self.play_once(session, &rid, &did, cookie.as_deref(), m.rate, cdn_req)
                                 .await?
                         };
-                        // Same (quality, URL path) under two advertised lines is one stream
-                        // (server minted per-request wsAuth differs; path+query minus wsAuth is the identity).
-                        let key = format!("{}|{}", q.name, url_identity(&play.url));
+                        // Name by the returned rate: a downgraded request must not
+                        // create a fake tier. Dedupe by (returned rate, URL path):
+                        // same stream under two advertised lines is one stream
+                        // (per-request wsAuth differs; path is the identity).
+                        let actual = quality_for_rate(&disc.multirates, play.rate, &q);
+                        let key = format!("{}|{}", play.rate, url_identity(&play.url));
                         if seen.contains(&key) {
                             continue;
                         }
                         seen.push(key);
-                        streams.push(make_stream(&q, line_name, &play.url));
+                        streams.push(make_stream(&actual, line_name, &play.url));
                     }
                 }
                 streams.sort_by_key(|a| std::cmp::Reverse(a.quality.rank));

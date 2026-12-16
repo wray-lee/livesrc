@@ -64,7 +64,9 @@ async fn douyu_live_fixture_maps_room_and_streams() {
     assert_eq!(out.room.live_status, LiveStatus::Live);
     assert_eq!(out.room.viewers, Some(3010667));
     assert!(!out.streams.is_empty());
-    for q in ["原画2K60", "蓝光4M", "超清", "高清"] {
+    // Anonymous rate=0 request is downgraded to rate=4 live (fixture data.rate=4):
+    // streams are named by the returned rate, so no fake 原画2K60 tier appears.
+    for q in ["蓝光4M", "超清", "高清"] {
         assert!(
             out.streams.iter().any(|st| st.quality.name == q),
             "missing quality {}",
@@ -162,7 +164,7 @@ async fn douyu_selection_one_best_and_named() {
     .await
     .unwrap();
     assert_eq!(out.streams.len(), 1);
-    assert_eq!(out.streams[0].quality.name, "原画2K60");
+    assert_eq!(out.streams[0].quality.name, "蓝光4M"); // best actually delivered (rate 0 downgraded to 4)
     let s2 = replay("live");
     let out2 = extract(
         &s2,
@@ -239,4 +241,112 @@ async fn douyu_credentials_never_send_ltp0() {
         assert!(!c.contains("TOPSECRET"), "LTP0 value leaked: {}", c);
         assert!(!c.contains("unrelated"), "unrelated cookie leaked: {}", c);
     }
+}
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyu_all_labels_by_returned_rate_and_dedupes_downgrade() {
+    let s = replay("live");
+    let out = extract(&s, "https://www.douyu.com/24422", Selection::All)
+        .await
+        .unwrap();
+    assert!(
+        !out.streams.iter().any(|st| st.quality.name == "原画2K60"),
+        "downgraded tier must not be listed: {:?}",
+        out.streams
+            .iter()
+            .map(|s| s.quality.name.clone())
+            .collect::<Vec<_>>()
+    );
+    let names: Vec<&str> = out
+        .streams
+        .iter()
+        .map(|s| s.quality.name.as_str())
+        .collect();
+    let mut uniq = names.clone();
+    uniq.dedup();
+    assert_eq!(
+        uniq.len(),
+        names.len(),
+        "duplicate quality in All: {:?}",
+        names
+    );
+    let bluray: Vec<_> = out
+        .streams
+        .iter()
+        .filter(|st| st.quality.name == "蓝光4M")
+        .collect();
+    assert_eq!(bluray.len(), 1, "蓝光4M streams: {:?}", bluray);
+    assert!(
+        bluray[0].url.contains("_4000.flv"),
+        "url: {}",
+        bluray[0].url
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyu_selection_one_refused_tier_is_labeled_truthfully() {
+    let s = replay("live");
+    let out = extract(
+        &s,
+        "https://www.douyu.com/24422",
+        Selection::One(Filter {
+            quality: Some("原画2K60".into()),
+            line: None,
+            format: None,
+        }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.streams.len(), 1);
+    assert_eq!(out.streams[0].quality.name, "蓝光4M");
+    assert!(
+        out.streams[0].url.contains("_4000.flv"),
+        "url: {}",
+        out.streams[0].url
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyu_cookie_emits_dy_did_and_acf_did_once() {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut s = Session::new(Arc::new(Capture {
+        inner: ReplayTransport {
+            entries: entries_for("live"),
+        },
+        seen: seen.clone(),
+    }))
+    .with_clock_rng(
+        Arc::new(FixedClock(1700000000000)),
+        Arc::new(FixedRng::new(42)),
+    );
+    s.credentials.insert(
+        "douyu".into(),
+        "dy_did=10000000000000000000000000001501; acf_did=10000000000000000000000000001501; acf_uid=42".into(),
+    );
+    let s = Arc::new(s);
+    let out = extract(&s, "https://www.douyu.com/24422", Selection::All)
+        .await
+        .unwrap();
+    assert!(!out.streams.is_empty());
+    let cookies = seen.lock().unwrap();
+    assert!(!cookies.is_empty(), "platform sent no Cookie header");
+    for c in cookies.iter() {
+        assert_eq!(c.matches("dy_did=").count(), 1, "cookie: {}", c);
+        assert_eq!(c.matches("acf_did=").count(), 1, "cookie: {}", c);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyu_alias_resolves_rid_inside_page_context() {
+    let mut entries = entries_for("alias_decoy");
+    entries.extend(entries_for("live"));
+    let s = Arc::new(
+        Session::new(Arc::new(ReplayTransport { entries })).with_clock_rng(
+            Arc::new(FixedClock(1700000000000)),
+            Arc::new(FixedRng::new(42)),
+        ),
+    );
+    let out = extract(&s, "https://www.douyu.com/pigff", Selection::All)
+        .await
+        .unwrap();
+    assert_eq!(out.room.room_id, "24422");
 }

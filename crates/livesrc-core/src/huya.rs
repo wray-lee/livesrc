@@ -191,7 +191,8 @@ impl Platform for Huya {
         }
 
         let now_ms = session.clock.now_millis();
-        let streams = build_streams(&stream_lines, &bitrates, session, now_ms)?;
+        let fallback_bitrate = jnum(&live_info, "bitRate");
+        let streams = build_streams(&stream_lines, &bitrates, fallback_bitrate, session, now_ms)?;
         let streams = apply_selection(streams, selection, &resolved)?;
         Ok(Extraction {
             schema_version: SCHEMA_VERSION,
@@ -243,7 +244,7 @@ async fn fetch_page(session: &Session, id: &str) -> Result<String, Error> {
             ))
         }
     }
-    let body = decode_html_entities(&resp.body);
+    let body = resp.body.clone();
     if body.contains("找不到这个主播") || body.contains("该主播涉嫌违规，正在整改中")
     {
         return Err(Error::RoomNotFound(format!(
@@ -487,23 +488,40 @@ fn playback_headers() -> HashMap<String, String> {
 fn build_streams(
     lines: &[serde_json::Value],
     bitrates: &[serde_json::Value],
+    fallback_bitrate: i64,
     session: &Session,
     now_ms: u64,
 ) -> Result<Vec<Stream>, Error> {
-    let qualities: Vec<(String, i64)> = bitrates
+    // iBitRate is 0 for the source tier (e.g. 蓝光10M): rank it by
+    // gameLiveInfo.bitRate when >0, else above every non-zero tier.
+    // The URL ratio stays the raw iBitRate so ratio= is omitted for it.
+    let max_nonzero = bitrates
+        .iter()
+        .map(|b| jnum(b, "iBitRate"))
+        .filter(|r| *r > 0)
+        .max()
+        .unwrap_or(0);
+    let source_rank = if fallback_bitrate > 0 {
+        fallback_bitrate
+    } else {
+        max_nonzero + 1
+    };
+    let qualities3: Vec<(String, i64, i64)> = bitrates
         .iter()
         .filter_map(|b| {
             let name = jstr(b, "sDisplayName");
             if name.is_empty() || name.contains("HDR") {
                 return None;
             }
-            Some((name, jnum(b, "iBitRate")))
+            let ratio = jnum(b, "iBitRate");
+            let rank = if ratio == 0 { source_rank } else { ratio };
+            Some((name, ratio, rank))
         })
         .collect();
-    let qualities = if qualities.is_empty() {
-        vec![("原画".to_string(), 0)]
+    let qualities3 = if qualities3.is_empty() {
+        vec![("原画".to_string(), 0, source_rank)]
     } else {
-        qualities
+        qualities3
     };
 
     let mut out: Vec<Stream> = Vec::new();
@@ -530,7 +548,7 @@ fn build_streams(
         ] {
             let base_url = jstr(line, base_key);
             let suffix = jstr(line, suffix_key);
-            let raw_ac = jstr(line, ac_key);
+            let raw_ac = decode_html_entities(&jstr(line, ac_key));
             if base_url.is_empty() || suffix.is_empty() || raw_ac.is_empty() {
                 continue;
             }
@@ -540,7 +558,7 @@ fn build_streams(
                 build_anticode(&stream_name, &raw_ac, uid, now_ms, uuid)
             });
             let base_url = base_url.replace("http://", "https://");
-            for (qname, ratio) in &qualities {
+            for (qname, ratio, rank) in &qualities3 {
                 let mut url = format!("{}/{}.{}?{}&codec=264", base_url, stream_name, suffix, anti);
                 if *ratio > 0 {
                     url.push_str(&format!("&ratio={}", ratio));
@@ -548,9 +566,9 @@ fn build_streams(
                 out.push(Stream {
                     quality: Quality {
                         name: qname.clone(),
-                        rank: *ratio,
-                        bitrate_bps: if *ratio > 0 {
-                            Some((*ratio as u64) * 1000)
+                        rank: *rank,
+                        bitrate_bps: if *rank > 0 {
+                            Some((*rank as u64) * 1000)
                         } else {
                             None
                         },
@@ -591,4 +609,63 @@ fn apply_selection(
         return Ok(picked);
     }
     Ok(streams)
+}
+
+#[cfg(test)]
+mod tests {
+    // Known-answer vectors moved from tests/anticode_huya.rs (biliup formula;
+    // see that file for provenance). Vectors unchanged.
+    use super::*;
+    #[test]
+    fn anti_code_t100_default_matches_reference() {
+        let out = build_anticode(
+            "1234567-0-1-imgplus",
+            "wsSecret=old&wsTime=ffffffff&fm=UFJFRklYXyQwXyQxXyQyXyQz&ctype=huya_live&fs=bgct",
+            1346609715,
+            1700000000000,
+            424242,
+        );
+        assert_eq!(
+            out,
+            "wsSecret=2140152ca2a7f71a96bc960460e865e2&wsTime=ffffffff&seqid=1701346609715&ctype=huya_live&ver=1&fs=bgct&fm=UFJFRklYXyQwXyQxXyQyXyQz&t=100&u=1134703440"
+        );
+    }
+
+    #[test]
+    fn anti_code_t103_wap_branch_matches_reference() {
+        let out = build_anticode(
+            "streamX",
+            "wsSecret=old&wsTime=ffffffff&fm=UEZYMl8kMF8kMQ%3D%3D&ctype=tars_mobile&t=103&fs=bgct",
+            987654321,
+            1700000000000,
+            424242,
+        );
+        assert_eq!(
+            out,
+            "wsSecret=b8335f9da4b99ae934d86d0e2c27a9a7&wsTime=ffffffff&seqid=1700987654321&ctype=tars_mobile&ver=1&fs=bgct&fm=UEZYMl8kMF8kMQ%3D%3D&t=103&uid=987654321&uuid=424242"
+        );
+    }
+
+    #[test]
+    fn anti_code_expiring_wstime_is_refreshed() {
+        let out = build_anticode(
+            "streamY",
+            "wsSecret=old&wsTime=10&fm=UFhfJDA%3D&ctype=huya_live&t=100&fs=bgct",
+            111,
+            1700000000000,
+            424242,
+        );
+        assert_eq!(
+            out,
+            "wsSecret=df76350d08d2dfcd92980fb2b69eef19&wsTime=65554280&seqid=1700000000111&ctype=huya_live&ver=1&fs=bgct&fm=UFhfJDA%3D&t=100&u=28416"
+        );
+    }
+
+    #[test]
+    fn anti_code_without_fm_is_passed_through() {
+        assert_eq!(
+            build_anticode("s", "wsSecret=x&t=100", 5, 1700000000000, 424242),
+            "wsSecret=x&t=100"
+        );
+    }
 }
