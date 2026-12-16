@@ -13,5 +13,9 @@ pub fn exit_code_for(extraction: &Extraction, _has_error: bool) -> i32 {
         0
     }
 }
-pub fn exit_code_for_parse_error() -> i32 { 2 }
-pub fn exit_code_for_runtime_error() -> i32 { 1 }
+pub fn exit_code_for_parse_error() -> i32 {
+    2
+}
+pub fn exit_code_for_runtime_error() -> i32 {
+    1
+}

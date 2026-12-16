@@ -1,28 +1,43 @@
-use livesrc_core::{extract, Selection, LiveStatus, Format};
-use livesrc_core::session::{Session, FixedClock, FixedRng};
+use livesrc_core::session::{FixedClock, FixedRng, Session};
 use livesrc_core::transport::{ReplayEntry, ReplayTransport};
+use livesrc_core::{extract, Format, LiveStatus, Selection};
 use std::sync::Arc;
 
 fn replay(name: &str) -> Arc<Session> {
-    let path = format!("{}/tests/fixtures/twitch/{}.json", env!("CARGO_MANIFEST_DIR"), name);
+    let path = format!(
+        "{}/tests/fixtures/twitch/{}.json",
+        env!("CARGO_MANIFEST_DIR"),
+        name
+    );
     let raw = std::fs::read_to_string(&path).unwrap();
     let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    let entries = v.as_array().unwrap().iter().map(|e| ReplayEntry {
-        method: e["method"].as_str().unwrap().into(),
-        url_prefix: e["url_prefix"].as_str().unwrap().into(),
-        body_contains: e["body_contains"].as_str().map(|s| s.to_string()),
-        status: e["status"].as_u64().unwrap() as u16,
-        headers: vec![],
-        body: e["body"].as_str().unwrap().into(),
-    }).collect();
-    Arc::new(Session::new(Arc::new(ReplayTransport { entries }))
-        .with_clock_rng(Arc::new(FixedClock(1700000000)), Arc::new(FixedRng::new(42))))
+    let entries = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| ReplayEntry {
+            method: e["method"].as_str().unwrap().into(),
+            url_prefix: e["url_prefix"].as_str().unwrap().into(),
+            body_contains: e["body_contains"].as_str().map(|s| s.to_string()),
+            status: e["status"].as_u64().unwrap() as u16,
+            headers: vec![],
+            body: e["body"].as_str().unwrap().into(),
+        })
+        .collect();
+    Arc::new(
+        Session::new(Arc::new(ReplayTransport { entries })).with_clock_rng(
+            Arc::new(FixedClock(1700000000)),
+            Arc::new(FixedRng::new(42)),
+        ),
+    )
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn twitch_live_fixture_yields_room_and_sorted_streams() {
     let s = replay("live");
-    let out = extract(&s, "https://www.twitch.tv/dakotaz", Selection::All).await.unwrap();
+    let out = extract(&s, "https://www.twitch.tv/dakotaz", Selection::All)
+        .await
+        .unwrap();
     assert_eq!(out.room.platform, "twitch");
     assert_eq!(out.room.room_id, "dakotaz");
     assert_eq!(out.room.streamer, "Dakotaz");
@@ -33,28 +48,52 @@ async fn twitch_live_fixture_yields_room_and_sorted_streams() {
     let first = &out.streams[0];
     assert_eq!(first.format, Format::Hls);
     assert!(first.url.starts_with("https://"), "url: {}", first.url);
-    assert!(out.streams.iter().any(|st| st.quality.name == "audio_only"), "missing audio_only in {:?}", out.streams.iter().map(|s| s.quality.name.clone()).collect::<Vec<_>>());
+    assert!(
+        out.streams.iter().any(|st| st.quality.name == "audio_only"),
+        "missing audio_only in {:?}",
+        out.streams
+            .iter()
+            .map(|s| s.quality.name.clone())
+            .collect::<Vec<_>>()
+    );
     // sorted by rank desc (audio_only last)
     let ranks: Vec<i64> = out.streams.iter().map(|st| st.quality.rank).collect();
-    let mut sorted = ranks.clone(); sorted.sort_by(|a, b| b.cmp(a));
+    let mut sorted = ranks.clone();
+    sorted.sort_by(|a, b| b.cmp(a));
     assert_eq!(ranks, sorted);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn twitch_offline_fixture_is_offline_with_no_streams() {
     let s = replay("offline");
-    let out = extract(&s, "https://www.twitch.tv/shroud", Selection::All).await.unwrap();
+    let out = extract(&s, "https://www.twitch.tv/shroud", Selection::All)
+        .await
+        .unwrap();
     assert_eq!(out.room.room_id, "shroud");
     assert_eq!(out.room.live_status, LiveStatus::Offline);
     assert!(out.streams.is_empty());
-    assert_eq!(out.room.title, "[DROPS+2GIFTS=LEWT] TESTING RANDOM DUELIST SKILLS I GUESS");
+    assert_eq!(
+        out.room.title,
+        "[DROPS+2GIFTS=LEWT] TESTING RANDOM DUELIST SKILLS I GUESS"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn twitch_nonexistent_fixture_is_room_not_found() {
     let s = replay("nonexistent");
-    let err = extract(&s, "https://www.twitch.tv/thischanneltotallydoesnotexist12345", Selection::All).await.unwrap_err();
-    assert_eq!(err.category(), livesrc_core::Category::RoomNotFound, "err: {:?}", err);
+    let err = extract(
+        &s,
+        "https://www.twitch.tv/thischanneltotallydoesnotexist12345",
+        Selection::All,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        err.category(),
+        livesrc_core::Category::RoomNotFound,
+        "err: {:?}",
+        err
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -78,7 +117,9 @@ async fn session_is_send_sync_and_concurrent_extracts_agree() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn selection_one_returns_at_most_one_best_stream() {
     let s = replay("live");
-    let out = extract(&s, "https://www.twitch.tv/dakotaz", Selection::One).await.unwrap();
+    let out = extract(&s, "https://www.twitch.tv/dakotaz", Selection::One)
+        .await
+        .unwrap();
     assert_eq!(out.streams.len(), 1);
     assert_eq!(out.streams[0].quality.name, "1080p60");
 }

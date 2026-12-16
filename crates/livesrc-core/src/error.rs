@@ -46,6 +46,9 @@ impl Error {
         }
     }
     pub fn platform_changed(step: &'static str, detail: impl Into<String>) -> Self {
-        Error::PlatformChanged { step, detail: detail.into() }
+        Error::PlatformChanged {
+            step,
+            detail: detail.into(),
+        }
     }
 }

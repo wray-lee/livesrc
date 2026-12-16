@@ -20,8 +20,30 @@ fn sample_extraction() -> Extraction {
         schema_version: 1,
         room: sample_room(LiveStatus::Live),
         streams: vec![
-            Stream { quality: Quality { name: "1080p60".into(), rank: 1080060, bitrate_bps: Some(8304425), codec: Some("h264".into()) }, line: "apn14.playlist.ttvnw.net".into(), format: Format::Hls, url: "https://apn14.playlist.ttvnw.net/v1/playlist/AAA".into(), headers: HashMap::new() },
-            Stream { quality: Quality { name: "audio_only".into(), rank: -1, bitrate_bps: Some(207601), codec: None }, line: "apn14.playlist.ttvnw.net".into(), format: Format::Hls, url: "https://apn14.playlist.ttvnw.net/v1/playlist/CCC".into(), headers: HashMap::new() },
+            Stream {
+                quality: Quality {
+                    name: "1080p60".into(),
+                    rank: 1080060,
+                    bitrate_bps: Some(8304425),
+                    codec: Some("h264".into()),
+                },
+                line: "apn14.playlist.ttvnw.net".into(),
+                format: Format::Hls,
+                url: "https://apn14.playlist.ttvnw.net/v1/playlist/AAA".into(),
+                headers: HashMap::new(),
+            },
+            Stream {
+                quality: Quality {
+                    name: "audio_only".into(),
+                    rank: -1,
+                    bitrate_bps: Some(207601),
+                    codec: None,
+                },
+                line: "apn14.playlist.ttvnw.net".into(),
+                format: Format::Hls,
+                url: "https://apn14.playlist.ttvnw.net/v1/playlist/CCC".into(),
+                headers: HashMap::new(),
+            },
         ],
     }
 }
@@ -34,7 +56,11 @@ fn default_mode_renders_first_stream_url_only() {
 
 #[test]
 fn default_mode_offline_is_error_with_exit_3() {
-    let ex = Extraction { schema_version: 1, room: sample_room(LiveStatus::Offline), streams: vec![] };
+    let ex = Extraction {
+        schema_version: 1,
+        room: sample_room(LiveStatus::Offline),
+        streams: vec![],
+    };
     let err = livesrc::render::render_default(&ex).unwrap_err();
     assert_eq!(err, livesrc::render::RenderError::Offline);
     assert_eq!(livesrc::exit_code_for(&ex, false), 3);
@@ -60,7 +86,11 @@ fn json_mode_includes_schema_room_and_streams_sorted() {
 
 #[test]
 fn json_offline_has_empty_streams_and_exit_3() {
-    let ex = Extraction { schema_version: 1, room: sample_room(LiveStatus::Offline), streams: vec![] };
+    let ex = Extraction {
+        schema_version: 1,
+        room: sample_room(LiveStatus::Offline),
+        streams: vec![],
+    };
     let out = livesrc::render::render_json(&ex).unwrap();
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v["room"]["live_status"], "offline");

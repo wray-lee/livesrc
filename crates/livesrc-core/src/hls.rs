@@ -28,25 +28,40 @@ fn split_attrs(s: &str) -> Vec<(String, String)> {
     for ch in s.chars() {
         if ch == '"' {
             in_q = !in_q;
-            if reading_val { val.push(ch); }
+            if reading_val {
+                val.push(ch);
+            }
             continue;
         }
         if ch == ',' && !in_q {
-            if reading_val { out.push((key.clone(), val.clone())); key.clear(); val.clear(); reading_val = false; }
+            if reading_val {
+                out.push((key.clone(), val.clone()));
+                key.clear();
+                val.clear();
+                reading_val = false;
+            }
             continue;
         }
         if ch == '=' && !in_q && !reading_val {
             reading_val = true;
             continue;
         }
-        if reading_val { val.push(ch); } else { key.push(ch); }
+        if reading_val {
+            val.push(ch);
+        } else {
+            key.push(ch);
+        }
         let _ = &mut cur;
     }
-    if reading_val { out.push((key, val)); }
+    if reading_val {
+        out.push((key, val));
+    }
     out
 }
 
-fn unquote(v: &str) -> String { v.trim_matches('"').to_string() }
+fn unquote(v: &str) -> String {
+    v.trim_matches('"').to_string()
+}
 
 /// Parse a master playlist into variants. Media groups (v1) provide NAME for VIDEO groups.
 pub fn parse_variants(text: &str) -> Vec<Variant> {
@@ -55,13 +70,13 @@ pub fn parse_variants(text: &str) -> Vec<Variant> {
     let mut variants = Vec::new();
     for line in text.lines() {
         let line = line.trim();
-        if line.starts_with("#EXT-X-MEDIA:") {
-            let attrs: HashMap<String, String> = split_attrs(&line["#EXT-X-MEDIA:".len()..]).into_iter().collect();
+        if let Some(rest) = line.strip_prefix("#EXT-X-MEDIA:") {
+            let attrs: HashMap<String, String> = split_attrs(rest).into_iter().collect();
             if let (Some(g), Some(n)) = (attrs.get("GROUP-ID"), attrs.get("NAME")) {
                 media_names.insert(g.clone(), unquote(n));
             }
-        } else if line.starts_with("#EXT-X-STREAM-INF:") {
-            pending = Some(split_attrs(&line["#EXT-X-STREAM-INF:".len()..]).into_iter().collect());
+        } else if let Some(rest) = line.strip_prefix("#EXT-X-STREAM-INF:") {
+            pending = Some(split_attrs(rest).into_iter().collect());
         } else if line.starts_with('#') {
             continue;
         } else if !line.is_empty() {
@@ -70,9 +85,14 @@ pub fn parse_variants(text: &str) -> Vec<Variant> {
                 let stable = get("STABLE-VARIANT-ID");
                 let ivs_name = get("IVS-NAME");
                 let video_group = get("VIDEO");
-                let mut name = stable.clone()
+                let mut name = stable
+                    .clone()
                     .or_else(|| ivs_name.clone())
-                    .or_else(|| video_group.as_ref().and_then(|g| media_names.get(g).cloned()))
+                    .or_else(|| {
+                        video_group
+                            .as_ref()
+                            .and_then(|g| media_names.get(g).cloned())
+                    })
                     .unwrap_or_default();
                 if name.is_empty() {
                     if let Some(res) = get("RESOLUTION") {
@@ -83,7 +103,15 @@ pub fn parse_variants(text: &str) -> Vec<Variant> {
                 let portrait = groups.split(',').any(|g| g.trim() == "portrait");
                 let audio_only = name == "audio_only"
                     || video_group.as_deref() == Some("audio_only")
-                    || get("CODECS").map(|c| !c.contains("avc1") && !c.contains("hev1") && !c.contains("hvc1") && !c.contains("av01")).unwrap_or(false) && stable.as_deref() == Some("audio_only");
+                    || get("CODECS")
+                        .map(|c| {
+                            !c.contains("avc1")
+                                && !c.contains("hev1")
+                                && !c.contains("hvc1")
+                                && !c.contains("av01")
+                        })
+                        .unwrap_or(false)
+                        && stable.as_deref() == Some("audio_only");
                 variants.push(Variant {
                     name,
                     bandwidth: get("BANDWIDTH").and_then(|v| v.parse().ok()),
@@ -105,9 +133,17 @@ pub fn parse_variants(text: &str) -> Vec<Variant> {
 
 /// Quality rank: height*1000 + fps (so 1080p60 > 1080p30 > 720p60). audio_only = -1 (last).
 pub fn quality_rank(v: &Variant) -> i64 {
-    if v.audio_only { return -1; }
+    if v.audio_only {
+        return -1;
+    }
     let h: i64 = match v.resolution {
-        Some((w, h)) => if h > w { w as i64 } else { h as i64 },
+        Some((w, h)) => {
+            if h > w {
+                w as i64
+            } else {
+                h as i64
+            }
+        }
         None => parse_height(&v.name).unwrap_or(0),
     };
     let fps: i64 = v.framerate.map(|f| f.round() as i64).unwrap_or(0);
@@ -121,35 +157,47 @@ fn parse_height(name: &str) -> Option<i64> {
 
 fn codec_label(v: &Variant) -> Option<String> {
     let codecs = v.codec.as_deref()?;
-    if codecs.contains("av01") { Some("av1".into()) }
-    else if codecs.contains("hev1") || codecs.contains("hvc1") { Some("hevc".into()) }
-    else if codecs.contains("avc1") { Some("h264".into()) }
-    else { None }
+    if codecs.contains("av01") {
+        Some("av1".into())
+    } else if codecs.contains("hev1") || codecs.contains("hvc1") {
+        Some("hevc".into())
+    } else if codecs.contains("avc1") {
+        Some("h264".into())
+    } else {
+        None
+    }
 }
 
 /// Convert variants to sorted Streams: rank desc, audio_only last. Line = host of variant URL.
 pub fn variants_to_streams(variants: &[Variant]) -> Vec<Stream> {
-    let mut streams: Vec<Stream> = variants.iter().map(|v| {
-        let line = host_of(&v.url);
-        Stream {
-            quality: Quality {
-                name: v.name.clone(),
-                rank: quality_rank(v),
-                bitrate_bps: v.bandwidth,
-                codec: codec_label(v),
-            },
-            line,
-            format: Format::Hls,
-            url: v.url.clone(),
-            headers: HashMap::new(),
-        }
-    }).collect();
-    streams.sort_by(|a, b| b.quality.rank.cmp(&a.quality.rank));
+    let mut streams: Vec<Stream> = variants
+        .iter()
+        .map(|v| {
+            let line = host_of(&v.url);
+            Stream {
+                quality: Quality {
+                    name: v.name.clone(),
+                    rank: quality_rank(v),
+                    bitrate_bps: v.bandwidth,
+                    codec: codec_label(v),
+                },
+                line,
+                format: Format::Hls,
+                url: v.url.clone(),
+                headers: HashMap::new(),
+            }
+        })
+        .collect();
+    streams.sort_by_key(|a| std::cmp::Reverse(a.quality.rank));
     streams
 }
 
 fn host_of(url: &str) -> String {
-    url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("").to_string()
+    url.split("://")
+        .nth(1)
+        .and_then(|r| r.split('/').next())
+        .unwrap_or("")
+        .to_string()
 }
 
 /// Convenience for the Twitch path: parse + convert in one call.

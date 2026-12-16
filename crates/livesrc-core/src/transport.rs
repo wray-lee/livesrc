@@ -33,7 +33,10 @@ impl Transport for HttpTransport {
         let mut b = match req.method.as_str() {
             "GET" => self.client.get(&req.url),
             "POST" => self.client.post(&req.url),
-            _ => self.client.request(reqwest::Method::from_bytes(req.method.as_bytes()).unwrap_or(reqwest::Method::GET), &req.url),
+            _ => self.client.request(
+                reqwest::Method::from_bytes(req.method.as_bytes()).unwrap_or(reqwest::Method::GET),
+                &req.url,
+            ),
         };
         for (k, v) in &req.headers {
             b = b.header(k.as_str(), v.as_str());
@@ -41,11 +44,25 @@ impl Transport for HttpTransport {
         if let Some(body) = &req.body {
             b = b.body(body.clone());
         }
-        let resp = b.send().await.map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
+        let resp = b
+            .send()
+            .await
+            .map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
         let status = resp.status().as_u16();
-        let headers: Vec<(String, String)> = resp.headers().iter().map(|(k, v)| (k.to_string(), v.to_str().unwrap_or_default().to_string())).collect();
-        let body = resp.text().await.map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
-        Ok(Response { status, headers, body })
+        let headers: Vec<(String, String)> = resp
+            .headers()
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or_default().to_string()))
+            .collect();
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
+        Ok(Response {
+            status,
+            headers,
+            body,
+        })
     }
 }
 
@@ -68,15 +85,28 @@ pub struct ReplayEntry {
 impl Transport for ReplayTransport {
     async fn send(&self, req: &Request) -> Result<Response, Error> {
         for e in &self.entries {
-            if e.method != req.method { continue; }
-            if !req.url.starts_with(&e.url_prefix) { continue; }
+            if e.method != req.method {
+                continue;
+            }
+            if !req.url.starts_with(&e.url_prefix) {
+                continue;
+            }
             if let Some(needle) = &e.body_contains {
                 let body = req.body.as_deref().unwrap_or("");
-                if !body.contains(needle.as_str()) { continue; }
+                if !body.contains(needle.as_str()) {
+                    continue;
+                }
             }
-            return Ok(Response { status: e.status, headers: e.headers.clone(), body: e.body.clone() });
+            return Ok(Response {
+                status: e.status,
+                headers: e.headers.clone(),
+                body: e.body.clone(),
+            });
         }
-        Err(Error::NetworkUnreachable(format!("no fixture for {} {}", req.method, req.url)))
+        Err(Error::NetworkUnreachable(format!(
+            "no fixture for {} {}",
+            req.method, req.url
+        )))
     }
 }
 

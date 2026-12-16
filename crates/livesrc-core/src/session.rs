@@ -9,13 +9,18 @@ pub trait Clock: Send + Sync {
 pub struct SystemClock;
 impl Clock for SystemClock {
     fn now_secs(&self) -> u64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
     }
 }
 
 pub struct FixedClock(pub u64);
 impl Clock for FixedClock {
-    fn now_secs(&self) -> u64 { self.0 }
+    fn now_secs(&self) -> u64 {
+        self.0
+    }
 }
 
 pub trait Rng: Send + Sync {
@@ -32,7 +37,9 @@ impl FixedRng {
 impl Rng for FixedRng {
     fn next_u64(&self) -> u64 {
         let mut g = self.0.lock().unwrap();
-        *g = g.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        *g = g
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         *g >> 11
     }
 }

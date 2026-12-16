@@ -6,13 +6,23 @@
 
 **Status:** ready-for-agent
 
-- [ ] `livesrc <twitch 频道 URL>` 对在播频道输出一条 HLS URL，可以用 mpv 播放（手动验证一次，并在工单里记录）
-- [ ] `--json` 输出的直播间包含平台、房间号、标题、主播、开播状态，以及按清晰度排序的流地址列表，其中包括 source 和 audio_only
-- [ ] 未开播的频道：退出码为 3；`--json` 中开播状态为未开播，流地址列表为空
-- [ ] 退出码：0 成功，1 错误，2 用法错误，3 未开播
-- [ ] 核心库对外只公开一个解析入口和领域类型，平台实现不公开
-- [ ] 核心库的会话上下文满足 Send + Sync，并有测试证明可以在多个 tokio 任务中并发调用
-- [ ] Seam A 测试：用 fixture 回放覆盖 Twitch 的在播、未开播、频道不存在三种情况
-- [ ] HLS 主播放列表解析有单元测试，覆盖分辨率、码率、名称、audio_only
-- [ ] 有一个默认跳过的 Twitch 联网冒烟测试，频道名从环境变量读取
-- [ ] `cargo test` 和 `cargo clippy -- -D warnings` 全部通过
+- [x] `livesrc <twitch 频道 URL>` 对在播频道输出一条 HLS URL，可以用 mpv 播放（手动验证一次，并在工单里记录）
+- [x] `--json` 输出的直播间包含平台、房间号、标题、主播、开播状态，以及按清晰度排序的流地址列表，其中包括 source 和 audio_only
+- [x] 未开播的频道：退出码为 3；`--json` 中开播状态为未开播，流地址列表为空
+- [x] 退出码：0 成功，1 错误，2 用法错误，3 未开播
+- [x] 核心库对外只公开一个解析入口和领域类型，平台实现不公开
+- [x] 核心库的会话上下文满足 Send + Sync，并有测试证明可以在多个 tokio 任务中并发调用
+- [x] Seam A 测试：用 fixture 回放覆盖 Twitch 的在播、未开播、频道不存在三种情况
+- [x] HLS 主播放列表解析有单元测试，覆盖分辨率、码率、名称、audio_only
+- [x] 有一个默认跳过的 Twitch 联网冒烟测试，频道名从环境变量读取
+- [x] `cargo test` 和 `cargo clippy -- -D warnings` 全部通过
+
+## Verification log
+
+- 2026-12-16, release binary (gnu toolchain, CARGO_BUILD_JOBS=8): `target/release/livesrc.exe https://www.twitch.tv/dakotaz` -> exit 0, stdout one HLS variant URL (1002 chars).
+- `ffprobe -v error -show_entries format=format_name -of default=noprint_wrappers=1 <url>` -> `format_name=hls`, exit 0.
+- `livesrc https://www.twitch.tv/dakotaz --json` -> exit 0; room twitch/dakotaz/Dakotaz/live/Fortnite; 11 streams sorted by rank desc (1080p60 first, audio_only last, rank -1), all format hls.
+- `livesrc https://www.twitch.tv/shroud` (offline) -> exit 3, stderr `error: room is offline (twitch shroud)`; `--json` -> exit 3, live_status offline, streams [].
+- `livesrc` (no args) -> exit 2 (usage).
+- Fixtures recorded with curl 2026-12-16 (dakotaz live / shroud offline / nonexistent channel); Set-Cookie stripped, placeholder session data removed; token user_ip zeroed; playback signatures left but expired. Stored under crates/livesrc-core/tests/fixtures/twitch/.
+- Gates: cargo fmt --check clean, cargo clippy --all-targets -- -D warnings clean, cargo test green (5 Seam A + 5 Seam B + 2 HLS unit; 1 live smoke ignored by default).
