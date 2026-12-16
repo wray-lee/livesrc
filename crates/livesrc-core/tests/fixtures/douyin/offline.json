@@ -1,0 +1,18 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://ttwid.bytedance.com/ttwid/union/register/",
+  "body_contains": "union",
+  "status": 200,
+  "headers": [],
+  "body": "{}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://live.douyin.com/webcast/room/web/enter/",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"data\":{\"data\":[{\"id_str\":\"7672003738109856552\",\"status\":4,\"status_str\":\"4\",\"title\":\"大勇带您聊京城\",\"user_count_str\":\"0\",\"mosaic_status\":0,\"mosaic_status_str\":\"\",\"admin_user_ids\":[],\"admin_user_ids_str\":[],\"live_room_mode\":1,\"has_commerce_goods\":false,\"linker_map\":{},\"AnchorABMap\":{},\"like_count\":0,\"owner_user_id_str\":\"\",\"gift_msg_style\":0,\"fansclub_msg_style\":0,\"follow_msg_style\":0,\"share_msg_style\":0,\"admin_user_open_ids\":[],\"admin_user_open_ids_str\":[],\"owner_open_id_str\":\"\"}],\"enter_room_id\":\"7672003738109856552\",\"user\":{\"id_str\":\"7513567458332476474\",\"sec_uid\":\"MS4wLjABAAAA3ZO5OJjU35aJ2piLJ3_GtTB5UTjGlm310uOXFmAfZE1RtADHgjN61Sx7jgHVkHmN\",\"nickname\":\"享趣玩北京导游大勇\",\"avatar_thumb\":{\"url_list\":[\"https://p26.douyinpic.com/aweme/100x100/aweme-avatar/tos-cn-i-0813_ogW9yaiB4AkOGrNyA12Q2zgEBfAhiAAyUCAoeI.jpeg?from=3067671334\",\"https://p11.douyinpic.com/aweme/100x100/aweme-avatar/tos-cn-i-0813_ogW9yaiB4AkOGrNyA12Q2zgEBfAhiAAyUCAoeI.jpeg?from=3067671334\",\"https://p3.douyinpic.com/aweme/100x100/aweme-avatar/tos-cn-i-0813_ogW9yaiB4AkOGrNyA12Q2zgEBfAhiAAyUCAoeI.jpeg?from=3067671334\"]},\"follow_info\":{\"follow_status\":0,\"follow_status_str\":\"0\"},\"foreign_user\":0,\"open_id_str\":\"\"},\"qrcode_url\":\"\",\"enter_mode\":0,\"room_status\":2,\"partition_road_map\":{},\"similar_rooms\":[],\"shark_decision_conf\":\"\",\"auth_cert_info\":\"\"},\"extra\":{\"now\":1797425995962},\"status_code\":0}"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://ttwid.bytedance.com/ttwid/union/register/",
+  "body_contains": "union",
+  "status": 200,
+  "headers": [],
+  "body": "{}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://live.douyin.com/webcast/room/web/enter/",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"data\":{\"prompts\":\"该内容暂时无法无法查看\"},\"extra\":{\"now\":1797426116102},\"status_code\":4001038}"
+ }
+]
