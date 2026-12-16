@@ -283,7 +283,6 @@ fn stream_headers() -> HashMap<String, String> {
 
 fn parse_playinfo(
     v: &serde_json::Value,
-    requested_qn: Option<i64>,
 ) -> (HashMap<i64, String>, Vec<i64>, Vec<serde_json::Value>) {
     let playurl = v
         .pointer("/data/playurl_info/playurl")
@@ -331,7 +330,6 @@ fn parse_playinfo(
             }
         }
     }
-    let _ = requested_qn;
     (labels, accept, codecs)
 }
 
@@ -627,7 +625,7 @@ impl Platform for Bilibili {
             PLAYINFO_URL, real_id
         );
         let enum_resp = throttle_get(session, &enum_url, &cookie).await?;
-        let (labels, accept, _enum_codecs) = parse_playinfo(&enum_resp, None);
+        let (labels, accept, _enum_codecs) = parse_playinfo(&enum_resp);
         let mut streams: Vec<Stream> = Vec::new();
         if accept.is_empty() {
             // v1 fallback: playUrl durl[] (unknown quality label from current_qn).
@@ -713,7 +711,7 @@ impl Platform for Bilibili {
                     PLAYINFO_URL, real_id, qn
                 );
                 let resp = throttle_get(session, &url, &cookie).await?;
-                let (l2, _, codecs) = parse_playinfo(&resp, Some(*qn));
+                let (l2, _, codecs) = parse_playinfo(&resp);
                 let mut merged = labels.clone();
                 merged.extend(l2);
                 streams.extend(streams_from_codecs(&codecs, &merged, &hdrs));
@@ -721,11 +719,21 @@ impl Platform for Bilibili {
         }
         streams.sort_by_key(|s| std::cmp::Reverse(s.quality.rank));
         if let Selection::One(filter) = selection {
+            let mut delivered: Vec<String> = Vec::new();
+            for s in &streams {
+                if !delivered.contains(&s.quality.name) {
+                    delivered.push(s.quality.name.clone());
+                }
+            }
             let filtered = filter.apply_filter(streams);
             if filtered.is_empty() {
                 return Err(Error::NoMatch(format!(
-                    "bilibili {}: no stream matches quality={:?} line={:?} format={:?}",
-                    real_id, filter.quality, filter.line, filter.format
+                    "bilibili {}: no stream matches quality={:?} line={:?} format={:?}; delivered: {}",
+                    real_id,
+                    filter.quality,
+                    filter.line,
+                    filter.format,
+                    delivered.join(", ")
                 )));
             }
             streams = filtered;
