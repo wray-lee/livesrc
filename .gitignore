@@ -1,3 +1,4 @@
 /target
 **/target
 *.local.toml
+/tmp_*

@@ -1,1 +1,0 @@
-[{"query": "query PlaybackAccessToken($login: String!) { streamPlaybackAccessToken(channelName: $login, params: {platform: \"web\", playerBackend: \"mediaplayer\", playerType: \"site\"}) { value signature } }", "variables": {"login": "dakotaz"}}]
