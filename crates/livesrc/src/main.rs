@@ -1,44 +1,168 @@
-use clap::Parser;
+use clap::{builder::Styles, Parser, ValueEnum};
+use livesrc::render::{
+    color_enabled, hyperlink_enabled, resolve_when, scan_color_flag, ColorWhen, Lang,
+};
+use livesrc_core::config::{config_path, Config};
 use livesrc_core::transport::HttpTransport;
-use livesrc_core::{extract, Selection, Session};
+use livesrc_core::{extract, parse_netscape, resolve_proxy, Filter, Format, Session};
+use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-#[derive(Parser, Debug)]
-#[command(name = "livesrc", version, about = "Print playable live stream URLs")]
-struct Args {
-    /// Live-room URL, share text, or platform:room (e.g. twitch:dakotaz)
-    input: String,
-    /// Output the full structured result as JSON
-    #[arg(long)]
-    json: bool,
-    /// Proxy URL (overrides HTTPS_PROXY / ALL_PROXY)
-    #[arg(long)]
-    proxy: Option<String>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ColorArg {
+    Auto,
+    Always,
+    Never,
 }
 
-fn main() -> ExitCode {
-    match run() {
-        Ok(code) => ExitCode::from(code as u8),
-        Err(code) => ExitCode::from(code as u8),
+impl From<ColorArg> for ColorWhen {
+    fn from(v: ColorArg) -> Self {
+        match v {
+            ColorArg::Auto => ColorWhen::Auto,
+            ColorArg::Always => ColorWhen::Always,
+            ColorArg::Never => ColorWhen::Never,
+        }
     }
 }
 
-fn run() -> Result<i32, i32> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum FormatArg {
+    Flv,
+    Hls,
+}
+
+impl From<FormatArg> for Format {
+    fn from(v: FormatArg) -> Self {
+        match v {
+            FormatArg::Flv => Format::Flv,
+            FormatArg::Hls => Format::Hls,
+        }
+    }
+}
+
+fn to_anstream(when: ColorWhen) -> anstream::ColorChoice {
+    match when {
+        ColorWhen::Auto => anstream::ColorChoice::Auto,
+        ColorWhen::Always => anstream::ColorChoice::Always,
+        ColorWhen::Never => anstream::ColorChoice::Never,
+    }
+}
+
+fn set_global_color(when: ColorWhen) {
+    anstream::ColorChoice::write_global(to_anstream(when));
+}
+
+fn styles() -> Styles {
+    Styles::styled()
+        .header(anstyle::AnsiColor::Red.on_default().bold())
+        .usage(anstyle::AnsiColor::Red.on_default().bold())
+        .literal(anstyle::AnsiColor::Red.on_default().bold())
+        .placeholder(anstyle::Style::new().dimmed())
+}
+
+#[derive(Parser, Debug)]
+#[command(name = "livesrc", version, about = "Print playable live stream URLs", styles = styles())]
+struct Args {
+    /// Live-room URL, share text, or platform:room (e.g. twitch:dakotaz)
+    input: String,
+    /// Show all qualities/lines/formats grouped by quality (-F)
+    #[arg(short = 'F', long = "full")]
+    full: bool,
+    /// Output the full structured result as JSON
+    #[arg(long)]
+    json: bool,
+    /// Proxy URL (overrides config and HTTPS_PROXY / ALL_PROXY)
+    #[arg(long)]
+    proxy: Option<String>,
+    /// Color output: auto, always, never (overrides NO_COLOR/CLICOLOR; default auto)
+    #[arg(long, value_enum)]
+    color: Option<ColorArg>,
+    /// Verbose: request log on stderr (credentials redacted)
+    #[arg(short = 'v', long)]
+    verbose: bool,
+    /// Netscape cookie file (yt-dlp format); cookies go only to matching domains
+    #[arg(long = "cookies")]
+    cookies: Option<std::path::PathBuf>,
+    /// Quality to pick: best, worst, exact name, or resolution number (e.g. 720)
+    #[arg(short = 'q', long = "quality")]
+    quality: Option<String>,
+    /// Line (CDN) to pick, by platform name
+    #[arg(long = "line")]
+    line: Option<String>,
+    /// Container format to pick: flv or hls
+    #[arg(long = "format", value_enum, ignore_case = true)]
+    format: Option<FormatArg>,
+}
+
+fn main() -> ExitCode {
+    ExitCode::from(run() as u8)
+}
+
+fn run() -> i32 {
+    let lang = Lang::from_env();
+    // Single color decision: flag > NO_COLOR > CLICOLOR_FORCE > CLICOLOR=0 > TTY.
+    // Expand --color into anstream's global choice BEFORE clap parses, so clap
+    // help/errors and every anstream stream honour the same result.
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let cfg = Config::load_from(&config_path());
+    let cfg_color = cfg.color.clone();
+    let when = resolve_when(
+        scan_color_flag_with_config(&argv, cfg_color.as_deref()),
+        env_non_empty("NO_COLOR"),
+        env_non_empty("CLICOLOR_FORCE"),
+        std::env::var_os("CLICOLOR").is_some_and(|v| v == "0"),
+    );
+    set_global_color(when);
     let args = match Args::try_parse() {
         Ok(a) => a,
         Err(e) => {
             let code = e.exit_code();
-            let _ = e.print();
-            return Err(code);
+            let use_stderr = e.use_stderr();
+            if use_stderr {
+                let _ = write!(anstream::stderr(), "{}", rendered_clap_error(&e, lang));
+            } else {
+                let _ = write!(anstream::stdout(), "{}", rendered_clap_error(&e, lang));
+            }
+            return code;
         }
     };
-    let proxy = args
-        .proxy
-        .clone()
-        .or_else(|| std::env::var("HTTPS_PROXY").ok())
-        .or_else(|| std::env::var("https_proxy").ok())
-        .or_else(|| std::env::var("ALL_PROXY").ok());
+    let _ = args.color; // --color was already resolved into 'when' before parsing
+    let stdout_tty = std::io::stdout().is_terminal();
+    let stderr_tty = std::io::stderr().is_terminal();
+    let term_dumb = std::env::var("TERM").map(|v| v == "dumb").unwrap_or(false);
+    let color_stdout = color_enabled(when, stdout_tty, term_dumb);
+    let color_stderr = color_enabled(when, stderr_tty, term_dumb);
+    let want_hyperlink = hyperlink_enabled(
+        stdout_tty,
+        supports_hyperlinks::on(supports_hyperlinks::Stream::Stdout),
+    );
+    let opts = livesrc::render::RenderOpts {
+        color: color_stdout,
+        hyperlink: want_hyperlink,
+        lang,
+    };
+    // Credentials: --cookies file overrides config per platform.
+    let mut credentials = cfg.credentials.clone();
+    if let Some(path) = &args.cookies {
+        match std::fs::read_to_string(path) {
+            Ok(text) => {
+                for (plat, cookie) in parse_netscape(&text) {
+                    credentials.insert(plat, cookie);
+                }
+            }
+            Err(e) => {
+                let _ = writeln!(
+                    anstream::stderr(),
+                    "error: cannot read --cookies {}: {}",
+                    path.display(),
+                    e
+                );
+                return 1;
+            }
+        }
+    }
+    let proxy = resolve_proxy(args.proxy.clone(), cfg.proxy.clone());
     let mut builder = reqwest::Client::builder()
         .cookie_store(true)
         .gzip(true)
@@ -47,68 +171,157 @@ fn run() -> Result<i32, i32> {
         match reqwest::Proxy::all(p.as_str()) {
             Ok(px) => builder = builder.proxy(px),
             Err(e) => {
-                eprintln!("error: invalid --proxy '{}': {}", p, e);
-                return Err(1);
+                let _ = writeln!(anstream::stderr(), "error: invalid --proxy '{}': {}", p, e);
+                return 1;
             }
         }
     }
     let client = match builder.build() {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("error: failed to build HTTP client: {}", e);
-            return Err(1);
+            let _ = writeln!(
+                anstream::stderr(),
+                "error: failed to build HTTP client: {}",
+                e
+            );
+            return 1;
         }
     };
-    let session = Arc::new(Session::new(Arc::new(HttpTransport { client })));
+    let session =
+        Arc::new(Session::new(Arc::new(HttpTransport { client })).with_credentials(credentials));
+    if args.verbose {
+        session.set_verbose();
+    }
     let input = args.input.clone();
     let json = args.json;
+    let full = args.full;
+    // Default mode always uses Selection::One so per-quality platforms skip
+    // unused qualities; --json and -F want every stream (Selection::All).
+    let filter = Filter {
+        quality: args.quality.clone(),
+        line: args.line.clone(),
+        format: args.format.map(Format::from),
+    };
+    let selection = livesrc::build_selection(json || full, filter);
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
     {
         Ok(rt) => rt,
         Err(e) => {
-            eprintln!("error: failed to start runtime: {}", e);
-            return Err(1);
+            let _ = writeln!(anstream::stderr(), "error: failed to start runtime: {}", e);
+            return 1;
         }
     };
-    let result = rt.block_on(async move { extract(&session, &input, Selection::All).await });
+    let spinner = if !json {
+        let bar = indicatif::ProgressBar::new_spinner();
+        bar.set_style(
+            indicatif::ProgressStyle::with_template("{spinner} {msg}")
+                .expect("static spinner template"),
+        );
+        bar.set_message(
+            match lang {
+                Lang::Zh => "正在获取直播间信息...",
+                Lang::En => "fetching room info...",
+            }
+            .to_string(),
+        );
+        bar.enable_steady_tick(std::time::Duration::from_millis(120));
+        Some(bar)
+    } else {
+        None
+    };
+    let result = rt.block_on(async move { extract(&session, &input, selection).await });
+    if let Some(bar) = &spinner {
+        bar.finish_and_clear();
+    }
     match result {
         Ok(extraction) => {
             if json {
                 match livesrc::render::render_json(&extraction) {
                     Ok(s) => {
-                        println!("{}", s);
-                        Ok(livesrc::exit_code_for(&extraction))
+                        let _ = writeln!(anstream::stdout(), "{}", s);
+                        livesrc::exit_code_for(&extraction)
                     }
-                    Err(_) => Err(1),
+                    Err(_) => 1,
                 }
+            } else if full {
+                let text = livesrc::render::render_full(&extraction, &opts);
+                let _ = write!(anstream::stdout(), "{}", text);
+                livesrc::exit_code_for(&extraction)
             } else {
                 match livesrc::render::render_default(&extraction) {
                     Ok(s) => {
-                        print!("{}", s);
-                        Ok(0)
+                        let _ = write!(anstream::stdout(), "{}", s);
+                        if let Some(first) = extraction.streams.first() {
+                            let hint = livesrc::render::render_headers_hint(first, lang);
+                            if !hint.is_empty() {
+                                let hint_text = if color_stderr {
+                                    format!("\x1b[2m{}\x1b[0m", hint.trim_end())
+                                } else {
+                                    hint.trim_end().to_string()
+                                };
+                                let _ = writeln!(anstream::stderr(), "{}", hint_text);
+                            }
+                        }
+                        0
                     }
                     Err(livesrc::render::RenderError::Offline) => {
-                        eprintln!(
-                            "error: room is offline ({} {})",
-                            extraction.room.platform, extraction.room.room_id
-                        );
-                        Err(3)
+                        let text = livesrc::render::render_offline(&extraction, lang, color_stderr);
+                        let _ = write!(anstream::stderr(), "{}", text);
+                        3
                     }
                     Err(livesrc::render::RenderError::NoStreams) => {
-                        eprintln!(
-                            "error: no playable streams for {} {}",
-                            extraction.room.platform, extraction.room.room_id
+                        let _ = writeln!(
+                            anstream::stderr(),
+                            "error: room is live but has no stream yet ({} {})",
+                            extraction.room.platform,
+                            extraction.room.room_id
                         );
-                        Err(1)
+                        1
                     }
                 }
             }
         }
         Err(e) => {
-            eprintln!("error: {}", e);
-            Err(1)
+            let text = livesrc::render::render_error(&e, lang, color_stderr);
+            let _ = write!(anstream::stderr(), "{}", text);
+            1
         }
+    }
+}
+
+fn scan_color_flag_with_config(argv: &[String], cfg_color: Option<&str>) -> Option<ColorWhen> {
+    let cli = scan_color_flag(argv);
+    if cli.is_some() {
+        return cli;
+    }
+    match cfg_color {
+        Some("always") => Some(ColorWhen::Always),
+        Some("never") => Some(ColorWhen::Never),
+        Some("auto") => None,
+        _ => None,
+    }
+}
+
+fn env_non_empty(k: &str) -> bool {
+    std::env::var_os(k).is_some_and(|v| !v.is_empty())
+}
+
+fn rendered_clap_error(e: &clap::Error, lang: Lang) -> String {
+    // Color honouring comes from the global choice set before parsing (see run()).
+    // Append examples to help output only.
+    let s = e.render().ansi().to_string();
+    let kind = e.kind();
+    if kind == clap::error::ErrorKind::DisplayHelp
+        || kind == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+    {
+        format!(
+            "{}\n{}\n",
+            s.trim_end(),
+            livesrc::render::help_examples(lang)
+        )
+    } else {
+        s
     }
 }

@@ -1,6 +1,7 @@
 //! livesrc-core: resolve a live room from user input into stream URLs.
 //! Single public extract entry (Seam A); platform implementations stay internal.
 
+pub mod config;
 pub mod error;
 pub mod hls;
 pub mod model;
@@ -9,9 +10,15 @@ pub mod session;
 pub mod transport;
 mod twitch;
 
+pub use config::{
+    cookie_for_platform, domain_matches, parse_netscape, resolve_proxy, Config, PLATFORM_DOMAINS,
+};
 pub use error::{Category, Error};
 pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection, Stream};
 pub use session::Session;
+pub use transport::{
+    redact_line, redact_url, ManagedTransport, RecordEntry, TransportCtx, Verbosity,
+};
 
 use std::sync::Arc;
 

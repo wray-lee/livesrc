@@ -15,3 +15,8 @@ async-trait = "0.1"
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "cookies", "json"] }
 clap = { version = "4", features = ["derive", "color", "wrap_help"] }
+anstream = "1"
+anstyle = "1"
+indicatif = "0.18"
+supports-hyperlinks = "3"
+unicode-width = "0.2"

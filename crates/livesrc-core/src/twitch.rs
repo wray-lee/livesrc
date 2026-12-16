@@ -142,7 +142,11 @@ impl Platform for Twitch {
             ),
             ("User-Agent".to_string(), USER_AGENT.to_string()),
         ];
-        if let Some(tok) = session.credentials.get("twitch") {
+        if let Some(tok) = session
+            .credentials
+            .get("twitch")
+            .filter(|v| !v.trim().is_empty())
+        {
             // cookie may be a full cookie string or bare auth-token value
             let v = extract_auth_token(tok).unwrap_or_else(|| tok.trim().to_string());
             if !v.is_empty() {
@@ -302,7 +306,10 @@ fn snippet(s: &str) -> String {
 fn check_status(status: u16, body: &str, step: &'static str) -> Result<(), Error> {
     match status {
         200..=299 => Ok(()),
-        401 => Err(Error::CredentialsInvalid(format!("{} returned 401", step))),
+        401 => Err(Error::CredentialsInvalid(format!(
+            "{} returned 401 (credential expired or invalid; re-export cookies)",
+            step
+        ))),
         403 => Err(Error::RateLimited(format!(
             "{} returned 403 (possible risk control): {}",
             step,
