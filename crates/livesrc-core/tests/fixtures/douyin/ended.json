@@ -1,0 +1,18 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://ttwid.bytedance.com/ttwid/union/register/",
+  "body_contains": "union",
+  "status": 200,
+  "headers": [],
+  "body": "{}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://live.douyin.com/webcast/room/web/enter/",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"data\": {\"data\": [], \"enter_mode\": 0, \"prompts\": \"直播已结束\", \"user\": {\"nickname\": \"已下播主播\", \"sec_uid\": \"MS4wLjABAAAAended-room-test-sec-uid\"}}, \"extra\": {\"now\": 1700000000000}, \"status_code\": 0}"
+ }
+]

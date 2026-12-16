@@ -2,6 +2,7 @@
 //! Single public extract entry (Seam A); platform implementations stay internal.
 
 mod bilibili;
+mod douyin;
 mod douyu;
 pub mod error;
 pub mod hls;
@@ -91,6 +92,7 @@ pub async fn extract(
         Arc::new(douyu::Douyu),
         Arc::new(bilibili::Bilibili),
         Arc::new(kuaishou::Kuaishou),
+        Arc::new(douyin::Douyin),
     ];
     let supported = platforms
         .iter()

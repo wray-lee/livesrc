@@ -1,0 +1,18 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://ttwid.bytedance.com/ttwid/union/register/",
+  "body_contains": "union",
+  "status": 200,
+  "headers": [],
+  "body": "{}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://live.douyin.com/webcast/room/web/enter/",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"data\": {\"data\": [{\"id_str\": \"1000000000000000001\", \"status\": 2, \"title\": \"音频段冲突测试\", \"owner\": {\"nickname\": \"测试主播\", \"web_rid\": \"1000000001\", \"sec_uid\": \"MS4wLjABAAAAaudio-test-sec-uid\"}, \"stream_url\": {\"live_core_sdk_data\": {\"pull_data\": {\"options\": {\"qualities\": [{\"sdk_key\": \"hd\", \"name\": \"超清\", \"v_codec\": \"264\", \"v_bit_rate\": 2000000}, {\"sdk_key\": \"ao\", \"name\": \"纯音频\", \"v_codec\": \"264\", \"v_bit_rate\": 0}]}, \"stream_data\": \"{\\\"data\\\": {\\\"hd\\\": {\\\"main\\\": {\\\"flv\\\": \\\"http://pull-flv-l13.douyincdn.com/stage/stream-1000000000000000001_hd.flv?unique_id=stream-1000000000000000001_440_flv\\\"}}, \\\"ao\\\": {\\\"main\\\": {\\\"flv\\\": \\\"http://pull-flv-l13.douyincdn.com/stage/stream-1000000000000000001.flv?only_audio=1&unique_id=stream-1000000000000000001_440_flv\\\", \\\"hls\\\": \\\"\\\"}}}}\"}}}}], \"user\": {\"nickname\": \"测试主播\", \"sec_uid\": \"MS4wLjABAAAAaudio-test-sec-uid\"}}, \"extra\": {\"now\": 1700000000000}, \"status_code\": 0}"
+ }
+]
