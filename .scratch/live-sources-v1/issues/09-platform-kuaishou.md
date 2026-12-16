@@ -25,7 +25,10 @@
 - Live status: `isLiving` / `living` truthy or non-empty `liveStream.id` => Live, else Offline. A Live room
   with empty `playUrls`/no `hlsPlayUrl` (CDN-switch window) stays `live` with an empty stream list; default
   CLI mode reports `room is live but has no stream yet` (RenderError::NoStreams) and does NOT treat it as offline;
-  `--json` prints `live_status: "live"`, `streams: []`.
+  `--json` prints `live_status: "live"`, `streams: []`. An empty `liveroom.playList: []` on a known room id is
+  reported as `offline` with no streams (not `PlatformChanged`).
+- `__INITIAL_STATE__` byte scanning: multi-byte UTF-8 outside string literals (e.g. a JS comment) does not panic
+  during the `undefined`-to-`null` pass; the comment then fails strict JSON parsing as `PlatformChanged`.
 - `errorType` pages: only type 22 (unknown room) maps to `RoomNotFound`; other codes map to `RateLimited`
   (observed live type 2 "请求过快，请稍后重试" while probing many rooms).
 - Short links: `v.kuaishou.com/*` matches with an empty identifier; `extract` passes the full URL to the
@@ -37,7 +40,8 @@
   no cookies/tokens (token fields are empty strings). `live.json` = PJ104000 live, `offline.json` = yall1102,
   `nonexistent.json` = bogus id (errorType 22), `ratelimit.json` = errorType 2 capture, `live_empty.json` = live
   capture with playUrls emptied + hlsPlayUrl removed (CDN-switch window), `braces.json` = hand-crafted with
-  braces/`undefined` inside strings and bare `undefined`.
+  braces/`undefined` inside strings, bare `undefined`, and a second entry (`/u/braceTest2`) with a non-ASCII JS
+  comment before `playList`; `empty_playlist.json` = hand-crafted `liveroom.playList: []`.
 
 ## Verification log
 
@@ -112,3 +116,21 @@ HEVC (`playUrls.hevc`) was empty `{}` in all sampled rooms; enumeration skips it
 After ~30-40 room-page requests over ~10 minutes, Kuaishou started returning errorType 2
 ("请求过快，请稍后重试") for every room page from this IP for >20 minutes; livesrc reports it as
 `rate limited by platform: kuaishou errorType 2: 请求过快，请稍后重试` (exit 1). Home API stayed 200.
+
+### Rework re-check (2026-12-16 ~22:44 local)
+
+Release binary rebuilt from the rework working tree in worktree t09. Re-probed freshly listed live rooms from
+`GET https://live.kuaishou.com/live_api/home/list` (200, 48 rooms) with the release binary:
+
+```
+$ ./target/release/livesrc.exe "https://live.kuaishou.com/u/3x5uru5b7v3pwjk" --json
+error: rate limited by platform: kuaishou errorType 2: 请求过快，请稍后重试
+$ ./target/release/livesrc.exe "https://live.kuaishou.com/u/3x8iwi5rzqx29y9" --json
+error: rate limited by platform: kuaishou errorType 2: 请求过快，请稍后重试
+```
+
+A direct anonymous curl of the room page (with or without Referer) returned the same
+`errorType {type: 2, title: "请求过快，请稍后重试"}` INITIAL_STATE, so the egress IP was still in
+Kuaishou's room-page cooldown from the earlier probing; no new ffprobe run was possible this round.
+The rework only changes the `undefined`-to-`null` byte scan (panic on non-ASCII) and the empty
+`playList` branch; the stream extraction path verified above is untouched.

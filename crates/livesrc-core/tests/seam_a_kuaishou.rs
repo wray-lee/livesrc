@@ -179,6 +179,29 @@ async fn kuaishou_braces_and_undefined_inside_strings_parse() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kuaishou_non_ascii_outside_strings_does_not_panic() {
+    // A JS comment before playList puts multi-byte UTF-8 outside string literals;
+    // scanning must stay on bytes (a &str slice there panicked) and the comment
+    // then fails strict JSON parsing cleanly.
+    let s = replay("braces");
+    let err = extract(&s, "https://live.kuaishou.com/u/braceTest2", Selection::All)
+        .await
+        .unwrap_err();
+    assert_eq!(err.category(), Category::PlatformChanged, "err: {:?}", err);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kuaishou_empty_playlist_is_offline_not_platform_changed() {
+    let s = replay("empty_playlist");
+    let out = extract(&s, "https://live.kuaishou.com/u/emptyList1", Selection::All)
+        .await
+        .unwrap();
+    assert_eq!(out.room.room_id, "emptyList1");
+    assert_eq!(out.room.live_status, LiveStatus::Offline);
+    assert!(out.streams.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn kuaishou_short_link_follows_redirect_to_room() {
     let s = replay("live");
     let out = extract(&s, "https://v.kuaishou.com/abc123xy", Selection::All)

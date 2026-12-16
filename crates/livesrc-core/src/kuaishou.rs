@@ -108,7 +108,22 @@ impl Platform for Kuaishou {
             .await?;
         check_status(resp.status, &resp.body)?;
         let state = parse_initial_state(&resp.body)?;
-        let entry = select_entry(&state, lookup_id).ok_or_else(|| {
+        let entry = select_entry(&state, lookup_id);
+        // A valid empty playList for a known room id is an offline detail, not a shape change.
+        let empty_list = state
+            .pointer("/liveroom/playList")
+            .and_then(|v| v.as_array())
+            .is_some_and(|l| l.is_empty());
+        if empty_list && !lookup_id.is_empty() {
+            let (room, streams) =
+                build_room_and_streams(&serde_json::Value::Null, lookup_id, &resp.final_url);
+            return Ok(Extraction {
+                schema_version: SCHEMA_VERSION,
+                room,
+                streams,
+            });
+        }
+        let entry = entry.ok_or_else(|| {
             Error::platform_changed("kuaishou room page", "missing liveroom.playList")
         })?;
         // errorType page comes with an empty author. Codes observed live: 22 = room/page
@@ -278,10 +293,10 @@ fn undefined_to_null(lit: &str) -> String {
             i += 1;
             continue;
         }
-        if lit[i..].starts_with("undefined") {
+        if b[i..].starts_with(b"undefined") {
             let prev_ok =
                 i == 0 || !(b[i - 1].is_ascii_alphanumeric() || matches!(b[i - 1], b'_' | b'$'));
-            let next_idx = i + "undefined".len();
+            let next_idx = i + b"undefined".len();
             let next_ok = next_idx >= b.len()
                 || !(b[next_idx].is_ascii_alphanumeric() || matches!(b[next_idx], b'_' | b'$'));
             if prev_ok && next_ok {
