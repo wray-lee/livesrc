@@ -2,6 +2,7 @@
 //! Single public extract entry (Seam A); platform implementations stay internal.
 
 mod bilibili;
+pub mod config;
 mod douyin;
 mod douyu;
 pub mod error;
@@ -16,10 +17,16 @@ mod twitch;
 
 pub use douyu::compute_auth as douyu_compute_auth;
 
+pub use config::{
+    cookie_for_platform, domain_matches, parse_netscape, resolve_proxy, Config, PLATFORM_DOMAINS,
+};
 pub use error::{Category, Error};
 pub use huya::build_anticode;
 pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection, Stream};
 pub use session::Session;
+pub use transport::{
+    redact_line, redact_url, ManagedTransport, RecordEntry, TransportCtx, Verbosity,
+};
 
 use std::sync::Arc;
 use transport::Request;

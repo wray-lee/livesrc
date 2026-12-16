@@ -2,8 +2,9 @@ use clap::{builder::Styles, Parser, ValueEnum};
 use livesrc::render::{
     color_enabled, hyperlink_enabled, resolve_when, scan_color_flag, ColorWhen, Lang,
 };
+use livesrc_core::config::{config_path, Config};
 use livesrc_core::transport::HttpTransport;
-use livesrc_core::{extract, Filter, Format, Session};
+use livesrc_core::{extract, parse_netscape, resolve_proxy, Filter, Format, Session};
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -71,15 +72,18 @@ struct Args {
     /// Output the full structured result as JSON
     #[arg(long)]
     json: bool,
-    /// Proxy URL (overrides HTTPS_PROXY / ALL_PROXY)
+    /// Proxy URL (overrides config and HTTPS_PROXY / ALL_PROXY)
     #[arg(long)]
     proxy: Option<String>,
     /// Color output: auto, always, never (overrides NO_COLOR/CLICOLOR; default auto)
     #[arg(long, value_enum)]
     color: Option<ColorArg>,
-    /// Verbose: request log on stderr (ticket 04)
+    /// Verbose: request log on stderr (credentials redacted)
     #[arg(short = 'v', long)]
     verbose: bool,
+    /// Netscape cookie file (yt-dlp format); cookies go only to matching domains
+    #[arg(long = "cookies")]
+    cookies: Option<std::path::PathBuf>,
     /// Quality to pick: best, worst, exact name, or resolution number (e.g. 720)
     #[arg(short = 'q', long = "quality")]
     quality: Option<String>,
@@ -89,8 +93,6 @@ struct Args {
     /// Container format to pick: flv or hls
     #[arg(long = "format", value_enum, ignore_case = true)]
     format: Option<FormatArg>,
-    // Reserved for ticket 04:
-    // cookies: Option<PathBuf>
 }
 
 fn main() -> ExitCode {
@@ -103,12 +105,24 @@ fn run() -> i32 {
     // Expand --color into anstream's global choice BEFORE clap parses, so clap
     // help/errors and every anstream stream honour the same result.
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    let when = resolve_when(
+    let cfg = Config::load_from(&config_path());
+    let cfg_color = cfg.color.clone();
+    let resolved = resolve_when(
         scan_color_flag(&argv),
         env_non_empty("NO_COLOR"),
         env_non_empty("CLICOLOR_FORCE"),
         std::env::var_os("CLICOLOR").is_some_and(|v| v == "0"),
     );
+    // config.toml color only fills the gap: no --color flag and no color env vars.
+    let when = if resolved == ColorWhen::Auto {
+        match cfg_color.as_deref() {
+            Some("always") => ColorWhen::Always,
+            Some("never") => ColorWhen::Never,
+            _ => ColorWhen::Auto,
+        }
+    } else {
+        resolved
+    };
     set_global_color(when);
     let args = match Args::try_parse() {
         Ok(a) => a,
@@ -123,7 +137,7 @@ fn run() -> i32 {
             return code;
         }
     };
-    let _ = (args.verbose, args.color); // --color was already resolved into `when` before parsing
+    let _ = args.color; // --color was already resolved into 'when' before parsing
     let stdout_tty = std::io::stdout().is_terminal();
     let stderr_tty = std::io::stderr().is_terminal();
     let term_dumb = std::env::var("TERM").map(|v| v == "dumb").unwrap_or(false);
@@ -138,12 +152,27 @@ fn run() -> i32 {
         hyperlink: want_hyperlink,
         lang,
     };
-    let proxy = args
-        .proxy
-        .clone()
-        .or_else(|| std::env::var("HTTPS_PROXY").ok())
-        .or_else(|| std::env::var("https_proxy").ok())
-        .or_else(|| std::env::var("ALL_PROXY").ok());
+    // Credentials: --cookies file overrides config per platform.
+    let mut credentials = cfg.credentials.clone();
+    if let Some(path) = &args.cookies {
+        match std::fs::read_to_string(path) {
+            Ok(text) => {
+                for (plat, cookie) in parse_netscape(&text) {
+                    credentials.insert(plat, cookie);
+                }
+            }
+            Err(e) => {
+                let _ = writeln!(
+                    anstream::stderr(),
+                    "error: cannot read --cookies {}: {}",
+                    path.display(),
+                    e
+                );
+                return 1;
+            }
+        }
+    }
+    let proxy = resolve_proxy(args.proxy.clone(), cfg.proxy.clone());
     let mut builder = reqwest::Client::builder()
         .cookie_store(true)
         .gzip(true)
@@ -168,7 +197,11 @@ fn run() -> i32 {
             return 1;
         }
     };
-    let session = Arc::new(Session::new(Arc::new(HttpTransport { client })));
+    let session =
+        Arc::new(Session::new(Arc::new(HttpTransport { client })).with_credentials(credentials));
+    if args.verbose {
+        session.set_verbose();
+    }
     let input = args.input.clone();
     let json = args.json;
     let full = args.full;
@@ -177,7 +210,15 @@ fn run() -> i32 {
     let filter = Filter {
         quality: args.quality.clone(),
         line: args.line.clone(),
-        format: args.format.map(Format::from),
+        format: args.format.map(Format::from).or_else(|| {
+            cfg.format
+                .as_deref()
+                .and_then(|f| match f.trim().to_ascii_lowercase().as_str() {
+                    "flv" => Some(Format::Flv),
+                    "hls" => Some(Format::Hls),
+                    _ => None,
+                })
+        }),
     };
     let selection = livesrc::build_selection(json || full, filter);
     let rt = match tokio::runtime::Builder::new_multi_thread()
@@ -249,7 +290,6 @@ fn run() -> i32 {
                         3
                     }
                     Err(livesrc::render::RenderError::NoStreams) => {
-                        // Live but no streams (e.g. CDN switch): distinct from offline.
                         let _ = writeln!(
                             anstream::stderr(),
                             "error: room is live but has no stream yet ({} {})",

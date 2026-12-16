@@ -1,4 +1,4 @@
-use crate::transport::Transport;
+use crate::transport::{ManagedTransport, Transport, TransportCtx};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -81,6 +81,8 @@ impl Rng for SystemRng {
 /// Session context: transport + credentials + proxy + clock + rng. No global mutable state; Send+Sync.
 pub struct Session {
     pub transport: Arc<dyn Transport>,
+    /// Transport config (verbose log, record, retry delay, scrub secrets).
+    pub ctx: Arc<TransportCtx>,
     pub credentials: std::collections::HashMap<String, String>,
     pub proxy: Option<String>,
     pub clock: Arc<dyn Clock>,
@@ -89,14 +91,42 @@ pub struct Session {
 
 impl Session {
     pub fn new(transport: Arc<dyn Transport>) -> Self {
+        Self::with_ctx(transport, Arc::new(TransportCtx::new()))
+    }
+
+    /// Wrap transport with the managed retry/log/record layer sharing ctx.
+    pub fn with_ctx(transport: Arc<dyn Transport>, ctx: Arc<TransportCtx>) -> Self {
         Self {
-            transport,
+            transport: Arc::new(ManagedTransport {
+                inner: transport,
+                ctx: ctx.clone(),
+            }),
+            ctx,
             credentials: Default::default(),
             proxy: None,
             clock: Arc::new(SystemClock),
             rng: Arc::new(SystemRng::new()),
         }
     }
+    /// Replace credentials (platform id -> Cookie header string) and update
+    /// the transport scrub list so user secrets stay out of logs/recordings.
+    pub fn with_credentials(
+        mut self,
+        credentials: std::collections::HashMap<String, String>,
+    ) -> Self {
+        let secrets: Vec<String> = credentials.values().cloned().collect();
+        self.ctx.set_secrets(secrets);
+        self.credentials = credentials;
+        self
+    }
+
+    /// Enable the -v request log on stderr (method, URL, status, duration,
+    /// credentials redacted).
+    pub fn set_verbose(&self) {
+        self.ctx
+            .set_verbose(Arc::new(|line: &str| eprintln!("{}", line)));
+    }
+
     pub fn with_clock_rng(mut self, clock: Arc<dyn Clock>, rng: Arc<dyn Rng>) -> Self {
         self.clock = clock;
         self.rng = rng;

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "url_prefix": "https://gql.twitch.tv/gql",
+    "body_contains": "StreamMetadata",
+    "status": 401,
+    "headers": [],
+    "body": "{\"error\":\"unauthorized\"}"
+  }
+]
