@@ -1,0 +1,11 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://www.douyu.com/betard/999999999",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\r\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\r\n<title>提示信息 -斗鱼</title>\r\n<link href=\"https://staticlive.douyucdn.cn/common/douyu/style/common.css?20140806\" rel=\"stylesheet\" type=\"text/css\" />\r\n<link href=\"https://staticlive.douyucdn.cn/common/douyu/style/error.css\" rel=\"stylesheet\" type=\"text/css\" />\r\n</head>\r\n\r\n<body>\r\n    <div class=\"error\">\r\n             <div class=\"pic\"></div>\r\n             <span><p>该房间目前没有开放</p></span>\r\n             <a href=\"/\" class=\"sub\">返回首页</a>\r\n         </div> \r\n         \r\n         \r\n         \r\n           <div class=\"foot_global\">\r\n           <ul class=\"about\">               \r\n            <li><a href=\"/cms/about/about_us.html\">关于我们</a><span>|</span></li>\r\n            <li><a href=\"https://kefu.douyu.com\" target=\"_blank\">帮助与反馈</a><span>|</span></li>\r\n            <li><a href=\"https://zhaopin.douyu.com\">招聘信息</a><span>|</span></li>\r\n            <li><a href=\"/cms/about/cooperate.html\">友情链接</a><span>|</span></li>\r\n            <li><a href=\"/cms/zhibo/list_16.shtml\" target=\"_blank\">我要直播</a><span>|</span></li>\r\n            <li><a href=\"/feedback/copyright\"  target=\"_blank\" onclick=\"try{ feedback_copyright(); return false; } catch(e){}\">版权投诉</a></li>\r\n          </ul>\r\n          <p>武汉斗鱼网络科技有限公司 版权所有 ©www.douyu.com</p>\r\n       </div>\r\n    </body>\r\n</html>\r\n",
+  "final_url": "https://www.douyu.com/betard/999999999"
+ }
+]
