@@ -42,8 +42,65 @@ impl Douyin {
         if first.is_empty() {
             return None;
         }
+        // v.douyin.com carries an opaque short code, not a web_rid. Return the
+        // empty marker like kuaishou: lib.rs passes the full URL through and
+        // extract() follows the redirect to the reflow/share target.
+        if host == "v.douyin.com" {
+            return Some(String::new());
+        }
+        // Reflow page and iesdouyin share targets carry room_id/sec_uid in
+        // path+query; the path token alone loses the query, so pass the
+        // full URL through and let extract() parse reflow_keys from it.
+        if joined.contains("/reflow/") || joined.starts_with("share/user/") {
+            return Some(String::new());
+        }
         Some(joined.trim_end_matches('/').to_string())
     }
+}
+
+// Query param value from a URL (first match), empty when absent.
+fn query_param(url: &str, key: &str) -> String {
+    let Some(q) = url.split('?').nth(1) else {
+        return String::new();
+    };
+    let q = q.split('#').next().unwrap_or(q);
+    for pair in q.split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        if k == key {
+            return v.to_string();
+        }
+    }
+    String::new()
+}
+
+// Reflow page URL (webcast.amemv.com/douyin/webcast/reflow/<room_id>) and the
+// iesdouyin share-user target both carry room_id/sec_uid in path or query.
+fn reflow_keys(url: &str) -> Option<(String, String)> {
+    let lower = url.to_ascii_lowercase();
+    if let Some(i) = lower.find("/reflow/") {
+        let rid = url[i + "/reflow/".len()..]
+            .split(['/', '?', '#'])
+            .next()
+            .unwrap_or("")
+            .trim();
+        if !rid.is_empty() {
+            return Some((rid.to_string(), query_param(url, "sec_user_id")));
+        }
+    }
+    let sec = query_param(url, "sec_user_id");
+    if !sec.is_empty() {
+        return Some((String::new(), sec));
+    }
+    if let Some(i) = url.find("/share/user/") {
+        let sec = url[i + "/share/user/".len()..]
+            .split(['/', '?', '#'])
+            .next()
+            .unwrap_or("");
+        if !sec.is_empty() {
+            return Some((String::new(), sec.to_string()));
+        }
+    }
+    None
 }
 
 fn normalise(token: &str) -> Option<(&'static str, String)> {
@@ -741,7 +798,12 @@ fn collect_streams(
         if let Some(h) = &q.hls {
             push(&mut streams, q, Format::Hls, h);
         }
-    } // pull_datas (second orientation): append, still deduped by URL.
+    }
+    // Secondary orientation runs the same fake-tier dedupe as main tiers:
+    // seed seen segments from kept main tiers, drop a pull entry whose
+    // segment already appeared (including among earlier pull entries).
+    let mut pd_seen: HashSet<String> = seen_seg;
+    let mut pd_extra: Vec<QEntry> = Vec::new();
     if let Some(pds) = su.get("pull_datas").and_then(|v| v.as_object()) {
         for (_k, v) in pds {
             if let Some(sd2) = v.get("stream_data").and_then(|x| x.as_str()) {
@@ -766,16 +828,26 @@ fn collect_streams(
                                     .filter(|s| !s.is_empty())
                                     .map(|s| s.to_string()),
                             };
-                            if let Some(f) = &qq.flv {
-                                push(&mut streams, &qq, Format::Flv, f);
-                            }
-                            if let Some(h) = &qq.hls {
-                                push(&mut streams, &qq, Format::Hls, h);
+                            let url = qq.flv.as_deref().or(qq.hls.as_deref()).unwrap_or("");
+                            let skip = !url.is_empty()
+                                && !qq.key.eq_ignore_ascii_case("ao")
+                                && qq.rank >= 0
+                                && !pd_seen.insert(unique_segment(url));
+                            if !skip {
+                                pd_extra.push(qq);
                             }
                         }
                     }
                 }
             }
+        }
+    }
+    for q in &pd_extra {
+        if let Some(f) = &q.flv {
+            push(&mut streams, q, Format::Flv, f);
+        }
+        if let Some(h) = &q.hls {
+            push(&mut streams, q, Format::Hls, h);
         }
     }
     streams
@@ -1146,6 +1218,37 @@ impl Douyin {
                     web_rid, prompts
                 )));
             }
+            // Empty room list with no prompt/mode: still hand sec_uid to the
+            // caller so the reflow fallback runs instead of RoomNotFound.
+            let sec = data
+                .pointer("/user/sec_uid")
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string());
+            if let Some(s) = sec {
+                let streamer = data
+                    .pointer("/user/nickname")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                return Ok(Some(RoomInfo {
+                    room: Room {
+                        platform: "douyin".into(),
+                        room_id: web_rid.to_string(),
+                        web_url: format!("https://live.douyin.com/{}", web_rid),
+                        title: String::new(),
+                        streamer,
+                        live_status: LiveStatus::Offline,
+                        viewers: None,
+                        category: None,
+                        cover: None,
+                    },
+                    sec_uid: Some(s),
+                    web_rid_out: None,
+                    streams: Vec::new(),
+                    wall: true,
+                }));
+            }
             return Ok(None);
         }
         let room_value = rooms
@@ -1257,12 +1360,101 @@ impl Platform for Douyin {
         room_id: &str,
         selection: &Selection,
     ) -> Result<Extraction, Error> {
-        let (kind, value) = normalise(room_id).ok_or_else(|| {
-            Error::UnsupportedInput(format!("douyin: cannot parse room token '{}'", room_id))
-        })?;
         let mut web_rid = String::new();
         let mut sec_uid: Option<String> = None;
         let mut room_id_direct: Option<String> = None;
+        // Full URLs reach here when lib.rs passes a short link through (empty
+        // marker) or when the redirect target is handed back unchanged.
+        // Follow v.douyin.com redirects inside douyin, then parse whichever
+        // target form came back: reflow page, iesdouyin share, or live room.
+        let room_id_owned: String;
+        let room_id = if room_id.starts_with("http://") || room_id.starts_with("https://") {
+            let mut target = room_id.to_string();
+            if let Some((rid, sec)) = reflow_keys(room_id) {
+                if !rid.is_empty() {
+                    room_id_direct = Some(rid);
+                }
+                if !sec.is_empty() {
+                    sec_uid = Some(sec);
+                }
+            }
+            let is_short = target
+                .split_once("://")
+                .map(|x| x.1)
+                .unwrap_or(&target)
+                .split('/')
+                .next()
+                .is_some_and(|h| h.eq_ignore_ascii_case("v.douyin.com"));
+            if is_short && room_id_direct.is_none() && sec_uid.is_none() {
+                let resp = session
+                    .transport
+                    .send(&Request {
+                        method: "GET".into(),
+                        url: target.clone(),
+                        headers: vec![("User-Agent".into(), USER_AGENT.into())],
+                        body: None,
+                    })
+                    .await?;
+                target = resp.final_url.clone();
+                if let Some((rid, sec)) = reflow_keys(&target) {
+                    if !rid.is_empty() {
+                        room_id_direct = Some(rid);
+                    }
+                    if !sec.is_empty() {
+                        sec_uid = Some(sec);
+                    }
+                }
+                if room_id_direct.is_none() && sec_uid.is_none() {
+                    if let Some(u) = Self::host_match(&target) {
+                        if !u.is_empty() {
+                            room_id_owned = u;
+                            &room_id_owned
+                        } else {
+                            room_id
+                        }
+                    } else {
+                        room_id
+                    }
+                } else {
+                    room_id
+                }
+            } else if let Some(u) = Self::host_match(room_id) {
+                // Direct URL handed to extract (reflow input already parsed
+                // above; remaining forms still need their path token):
+                // keep the full URL when reflow keys were found, else the
+                // matched login token.
+                if room_id_direct.is_some() || sec_uid.is_some() || u.is_empty() {
+                    room_id
+                } else {
+                    room_id_owned = u;
+                    &room_id_owned
+                }
+            } else {
+                room_id
+            }
+        } else {
+            room_id
+        };
+        let (kind, value) = if !web_rid.is_empty() || sec_uid.is_some() || room_id_direct.is_some()
+        {
+            ("", String::new())
+        } else if room_id.starts_with("http://") || room_id.starts_with("https://") {
+            // Full URL arrived without reflow keys (e.g. an iesdouyin share
+            // target handed through): parse its path token now.
+            match Self::host_match(room_id).and_then(|u| normalise(&u)) {
+                Some(pair) => pair,
+                None => {
+                    return Err(Error::UnsupportedInput(format!(
+                        "douyin: cannot parse room token '{}'",
+                        room_id
+                    )))
+                }
+            }
+        } else {
+            normalise(room_id).ok_or_else(|| {
+                Error::UnsupportedInput(format!("douyin: cannot parse room token '{}'", room_id))
+            })?
+        };
         match kind {
             "web_rid" => web_rid = value.clone(),
             "room_id" => room_id_direct = Some(value.clone()),
@@ -1283,7 +1475,14 @@ impl Platform for Douyin {
                 } else {
                     resp.final_url.clone()
                 };
-                if let Some(u) = Self::host_match(&fin) {
+                if let Some((rid, sec)) = reflow_keys(&fin) {
+                    if !rid.is_empty() {
+                        room_id_direct = Some(rid);
+                    }
+                    if !sec.is_empty() {
+                        sec_uid = Some(sec);
+                    }
+                } else if let Some(u) = Self::host_match(&fin) {
                     if let Some((k2, v2)) = normalise(&u) {
                         match k2 {
                             "web_rid" => web_rid = v2,

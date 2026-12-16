@@ -277,3 +277,73 @@ async fn douyin_reflow_without_owner_web_rid_keeps_room_identity() {
         "https://live.douyin.com/7719885916474542899"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_share_shortlink_resolves_to_reflow() {
+    let s = replay("share_shortlink");
+    let out = extract(
+        &s,
+        "复制打开抖音，看看直播 https://v.douyin.com/iQLgKSj/ 有惊喜",
+        Selection::All,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.room.live_status, LiveStatus::Live);
+    assert!(!out.streams.is_empty(), "short link yielded no streams");
+    assert_eq!(out.room.room_id, "123371129087");
+    assert_ne!(out.room.room_id, "iQLgKSj");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_reflow_url_input_uses_reflow() {
+    let s = replay("reflow_url");
+    let out = extract(
+        &s,
+        "https://webcast.amemv.com/douyin/webcast/reflow/7719885916474542899?sec_user_id=MS4wLjABAAAA9pUY-icB9iKizowhE9xXmUpowiNsYihGYFHuVz_DS4g",
+        Selection::All,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.room.live_status, LiveStatus::Live);
+    assert!(!out.streams.is_empty(), "reflow URL yielded no streams");
+    assert_eq!(out.room.room_id, "123371129087");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_empty_data_sec_uid_falls_back_to_reflow() {
+    let s = replay("empty_data_sec_uid");
+    let out = extract(&s, "https://live.douyin.com/123371129087", Selection::All)
+        .await
+        .unwrap();
+    assert_eq!(out.room.live_status, LiveStatus::Live);
+    assert!(
+        !out.streams.is_empty(),
+        "empty data.data + sec_uid must reach reflow"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_pull_datas_fake_tier_is_dropped() {
+    let s = replay("pull_datas_fake");
+    let out = extract(&s, "https://live.douyin.com/1000000002", Selection::All)
+        .await
+        .unwrap();
+    assert!(out.room.live_status == LiveStatus::Live);
+    let blues: Vec<&str> = out
+        .streams
+        .iter()
+        .filter(|st| st.quality.name == "蓝光")
+        .map(|st| st.url.as_str())
+        .collect();
+    assert_eq!(
+        blues.len(),
+        1,
+        "expected one true origin stream: {:?}",
+        blues
+    );
+    assert!(
+        blues[0].contains("_flv_or4"),
+        "kept origin must be true or4 tier: {}",
+        blues[0]
+    );
+}
