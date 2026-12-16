@@ -18,11 +18,69 @@ const HASH_COMSCORE: &str = "e1edae8122517d013405f237ffcc124515dc6ded82480a88dae
 
 pub struct Twitch;
 
+/// First path segments that are site pages, not channel logins.
+const RESERVED: &[&str] = &[
+    "directory",
+    "search",
+    "settings",
+    "downloads",
+    "jobs",
+    "p",
+    "turbo",
+    "subscriptions",
+    "inventory",
+    "wallet",
+    "friends",
+    "messages",
+    "prime",
+    "store",
+    "videos",
+    "video",
+    "clip",
+    "clips",
+    "following",
+    "dashboard",
+    "squad",
+    "team",
+    "login",
+    "signup",
+    "logout",
+    "about",
+    "help",
+    "support",
+    "legal",
+    "privacy",
+    "terms",
+    "cookies",
+    "press",
+    "blog",
+    "news",
+    "events",
+    "products",
+    "giftcard",
+    "bits",
+    "drops",
+    "rewards",
+    "mobile",
+    "apps",
+    "studio",
+    "creator",
+    "embed",
+    "affiliate",
+    "partnership",
+];
+
 impl Twitch {
     pub fn login_from_url(url: &str) -> Option<String> {
         let u = url.trim();
-        // player.twitch.tv/?channel=<login>
-        if u.contains("player.twitch.tv") {
+        // player.twitch.tv/?channel=<login> -- matched by parsed host, not substring.
+        let after_scheme = u.split_once("://").map(|x| x.1).unwrap_or(u);
+        let host_only = after_scheme
+            .split(['/', '?', '#'])
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if host_only == "player.twitch.tv" {
             for part in u.split(['?', '&']) {
                 if let Some(v) = part.strip_prefix("channel=") {
                     if !v.is_empty() {
@@ -48,7 +106,7 @@ impl Twitch {
             return None;
         }
         let low = first.to_ascii_lowercase();
-        if low == "videos" || low == "video" || low == "clip" || low == "clips" {
+        if RESERVED.contains(&low.as_str()) {
             return None;
         }
         Some(low)
@@ -57,6 +115,9 @@ impl Twitch {
 
 #[async_trait]
 impl Platform for Twitch {
+    fn id(&self) -> &'static str {
+        "twitch"
+    }
     fn match_url(&self, url: &str) -> Option<String> {
         Self::login_from_url(url)
     }
@@ -102,6 +163,7 @@ impl Platform for Twitch {
             Error::platform_changed("twitch metadata", format!("invalid JSON: {}", e))
         })?;
         let (streamer, title, live, category, cover) = parse_metadata(&meta, &login)?;
+        let _ = &cover;
 
         let room = Room {
             platform: "twitch".into(),
@@ -112,10 +174,10 @@ impl Platform for Twitch {
             live_status: live,
             viewers: None,
             category,
-            cover,
+            cover: None, // profile avatar is not a room cover; fixture has no stream preview
         };
 
-        if matches!(selection, Selection::One) && room.live_status != LiveStatus::Live {
+        if matches!(selection, Selection::One(_)) && room.live_status != LiveStatus::Live {
             return Ok(Extraction {
                 schema_version: SCHEMA_VERSION,
                 room,
@@ -193,8 +255,15 @@ impl Platform for Twitch {
             st.headers
                 .insert("Origin".into(), "https://player.twitch.tv".into());
         }
-        if matches!(selection, Selection::One) {
-            streams.truncate(1);
+        if let Selection::One(filter) = selection {
+            let filtered = filter.apply_filter(streams);
+            if filtered.is_empty() {
+                return Err(Error::NoMatch(format!(
+                    "twitch {}: no stream matches quality={:?} line={:?} format={:?}",
+                    login, filter.quality, filter.line, filter.format
+                )));
+            }
+            streams = filtered;
         }
         Ok(Extraction {
             schema_version: SCHEMA_VERSION,

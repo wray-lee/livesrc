@@ -1,7 +1,5 @@
 use crate::error::Error;
 use async_trait::async_trait;
-use std::collections::HashMap;
-
 #[derive(Debug, Clone)]
 pub struct Request {
     pub method: String,
@@ -15,6 +13,8 @@ pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: String,
+    /// Final URL after redirects (empty/request url for replay without override).
+    pub final_url: String,
 }
 
 #[async_trait]
@@ -49,6 +49,7 @@ impl Transport for HttpTransport {
             .await
             .map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
         let status = resp.status().as_u16();
+        let final_url = resp.url().to_string();
         let headers: Vec<(String, String)> = resp
             .headers()
             .iter()
@@ -62,6 +63,7 @@ impl Transport for HttpTransport {
             status,
             headers,
             body,
+            final_url,
         })
     }
 }
@@ -79,6 +81,7 @@ pub struct ReplayEntry {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: String,
+    pub final_url: Option<String>,
 }
 
 #[async_trait]
@@ -101,6 +104,7 @@ impl Transport for ReplayTransport {
                 status: e.status,
                 headers: e.headers.clone(),
                 body: e.body.clone(),
+                final_url: e.final_url.clone().unwrap_or_else(|| req.url.clone()),
             });
         }
         Err(Error::NetworkUnreachable(format!(
@@ -109,5 +113,3 @@ impl Transport for ReplayTransport {
         )))
     }
 }
-
-pub type HeaderMapAlias = HashMap<String, String>;

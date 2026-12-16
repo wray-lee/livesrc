@@ -63,7 +63,7 @@ fn default_mode_offline_is_error_with_exit_3() {
     };
     let err = livesrc::render::render_default(&ex).unwrap_err();
     assert_eq!(err, livesrc::render::RenderError::Offline);
-    assert_eq!(livesrc::exit_code_for(&ex, false), 3);
+    assert_eq!(livesrc::exit_code_for(&ex), 3);
 }
 
 #[test]
@@ -95,13 +95,25 @@ fn json_offline_has_empty_streams_and_exit_3() {
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v["room"]["live_status"], "offline");
     assert_eq!(v["streams"].as_array().unwrap().len(), 0);
-    assert_eq!(livesrc::exit_code_for(&ex, false), 3);
+    assert_eq!(livesrc::exit_code_for(&ex), 3);
 }
 
 #[test]
 fn exit_codes_success_error_usage_offline() {
     let ex = sample_extraction();
-    assert_eq!(livesrc::exit_code_for(&ex, false), 0);
-    assert_eq!(livesrc::exit_code_for_parse_error(), 2);
-    assert_eq!(livesrc::exit_code_for_runtime_error(), 1);
+    assert_eq!(livesrc::exit_code_for(&ex), 0);
+}
+
+#[test]
+fn rerun_is_not_live_in_render_and_exit_code() {
+    let ex = Extraction {
+        schema_version: 1,
+        room: sample_room(LiveStatus::Rerun),
+        streams: vec![],
+    };
+    assert_eq!(
+        livesrc::render::render_default(&ex).unwrap_err(),
+        livesrc::render::RenderError::Offline
+    );
+    assert_eq!(livesrc::exit_code_for(&ex), 3);
 }

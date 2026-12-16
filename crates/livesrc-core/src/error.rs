@@ -10,6 +10,7 @@ pub enum Category {
     RateLimited,
     PlatformChanged,
     RegionRestricted,
+    NoMatch,
 }
 
 #[derive(Debug, Error)]
@@ -30,6 +31,9 @@ pub enum Error {
     PlatformChanged { step: &'static str, detail: String },
     #[error("region restricted: {0}")]
     RegionRestricted(String),
+    /// Selection filter matched no stream (e.g. requested quality/format absent).
+    #[error("no matching stream: {0}")]
+    NoMatch(String),
 }
 
 impl Error {
@@ -43,6 +47,7 @@ impl Error {
             Error::RateLimited(_) => Category::RateLimited,
             Error::PlatformChanged { .. } => Category::PlatformChanged,
             Error::RegionRestricted(_) => Category::RegionRestricted,
+            Error::NoMatch(_) => Category::NoMatch,
         }
     }
     pub fn platform_changed(step: &'static str, detail: impl Into<String>) -> Self {

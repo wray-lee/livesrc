@@ -6,9 +6,9 @@ pub enum RenderError {
     NoStreams,
 }
 
-/// Default mode: exactly one best stream URL (+ newline). Offline => Offline error (exit 3).
+/// Default mode: exactly one best stream URL (+ newline). Any non-Live (Offline/Rerun) => Offline error (exit 3).
 pub fn render_default(extraction: &Extraction) -> Result<String, RenderError> {
-    if extraction.room.live_status == LiveStatus::Offline {
+    if extraction.room.live_status != LiveStatus::Live {
         return Err(RenderError::Offline);
     }
     let first = extraction.streams.first().ok_or(RenderError::NoStreams)?;

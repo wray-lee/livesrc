@@ -1,13 +1,13 @@
 //! Manual live smoke test (ignored by default). Run before release:
-//!   LIVARC_TWITCH_CHANNEL=dakotaz cargo test -p livesrc-core --test smoke_twitch -- --ignored
+//!   LIVESRC_TWITCH_CHANNEL=dakotaz cargo test -p livesrc-core --test smoke_twitch -- --ignored
 use livesrc_core::transport::HttpTransport;
 use livesrc_core::{extract, Selection, Session};
 use std::sync::Arc;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "live network smoke test; set LIVARC_TWITCH_CHANNEL"]
+#[ignore = "live network smoke test; set LIVESRC_TWITCH_CHANNEL"]
 async fn twitch_live_smoke() {
-    let channel = std::env::var("LIVARC_TWITCH_CHANNEL").expect("set LIVARC_TWITCH_CHANNEL");
+    let channel = std::env::var("LIVESRC_TWITCH_CHANNEL").expect("set LIVESRC_TWITCH_CHANNEL");
     let client = reqwest::Client::builder()
         .cookie_store(true)
         .gzip(true)

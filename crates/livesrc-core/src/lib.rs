@@ -10,7 +10,7 @@ pub mod transport;
 mod twitch;
 
 pub use error::{Category, Error};
-pub use model::{Extraction, Format, LiveStatus, Quality, Room, Selection, Stream};
+pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection, Stream};
 pub use session::Session;
 
 use std::sync::Arc;
@@ -60,7 +60,9 @@ fn with_scheme(u: &str) -> String {
 
 /// The single public extract entry (Seam A).
 /// Input: pasted text / URL / `platform:room` shorthand. Pure numbers are unsupported.
-/// Selection::All returns every stream; Selection::One returns at most the best one.
+/// Selection::All returns every stream; Selection::One(filter) returns 0 or 1 stream
+/// (Error::NoMatch when the filter matches nothing).
+/// Platform registry below is the single dispatch list: add a platform = new module + one line here.
 pub async fn extract(
     session: &Arc<Session>,
     input: &str,
@@ -75,28 +77,30 @@ pub async fn extract(
             "bare numbers are not supported; use '<platform>:<room>' or a room URL".into(),
         ));
     }
-    // platform:room shorthand (e.g. twitch:dakotaz) — only twitch wired in ticket 01.
+    // Single registry: add a platform = new module + one line here.
+    let platforms: Vec<Arc<dyn platform::Platform>> = vec![Arc::new(twitch::Twitch)];
+    let supported = platforms
+        .iter()
+        .map(|p| p.id())
+        .collect::<Vec<_>>()
+        .join(", ");
+    // platform:room shorthand (e.g. twitch:dakotaz)
     if let Some((plat, room)) = trimmed.split_once(':') {
         let rest = room.trim();
         if !rest.is_empty() && !rest.contains("://") && !trimmed.contains("://") {
-            match plat.trim().to_ascii_lowercase().as_str() {
-                "twitch" => {
-                    let p = twitch::Twitch;
-                    return platform::Platform::extract(
-                        &p,
-                        session,
-                        &rest.to_ascii_lowercase(),
-                        &selection,
-                    )
-                    .await;
-                }
-                other => {
-                    return Err(Error::UnsupportedInput(format!(
-                        "platform '{}' is not supported yet",
-                        other
-                    )));
+            let want = plat.trim().to_ascii_lowercase();
+            for p in &platforms {
+                if p.id() == want {
+                    return p
+                        .extract(session, &rest.to_ascii_lowercase(), &selection)
+                        .await;
                 }
             }
+            return Err(Error::UnsupportedInput(format!(
+                "platform '{}' is not supported; supported: {}",
+                plat.trim(),
+                supported
+            )));
         }
     }
     let raw_url = first_url(trimmed)
@@ -104,12 +108,13 @@ pub async fn extract(
     let url = with_scheme(&raw_url);
     // Follow redirects for short links is handled by the real transport client;
     // for replay the fixture URL already points at the final host.
-    let p = twitch::Twitch;
-    if let Some(login) = <twitch::Twitch as platform::Platform>::match_url(&p, &url) {
-        return platform::Platform::extract(&p, session, &login, &selection).await;
+    for p in &platforms {
+        if let Some(login) = p.match_url(&url) {
+            return p.extract(session, &login, &selection).await;
+        }
     }
     Err(Error::UnsupportedInput(format!(
-        "unrecognized live-room URL: {}",
-        raw_url
+        "unrecognized live-room URL: {} (supported platforms: {})",
+        raw_url, supported
     )))
 }

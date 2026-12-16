@@ -1,6 +1,6 @@
 use livesrc_core::session::{FixedClock, FixedRng, Session};
 use livesrc_core::transport::{ReplayEntry, ReplayTransport};
-use livesrc_core::{extract, Format, LiveStatus, Selection};
+use livesrc_core::{extract, Filter, Format, LiveStatus, Selection};
 use std::sync::Arc;
 
 fn replay(name: &str) -> Arc<Session> {
@@ -22,11 +22,15 @@ fn replay(name: &str) -> Arc<Session> {
             status: e["status"].as_u64().unwrap() as u16,
             headers: vec![],
             body: e["body"].as_str().unwrap().into(),
+            final_url: e
+                .get("final_url")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
         })
         .collect();
     Arc::new(
         Session::new(Arc::new(ReplayTransport { entries })).with_clock_rng(
-            Arc::new(FixedClock(1700000000)),
+            Arc::new(FixedClock(1700000000000)),
             Arc::new(FixedRng::new(42)),
         ),
     )
@@ -44,6 +48,7 @@ async fn twitch_live_fixture_yields_room_and_sorted_streams() {
     assert_eq!(out.room.title, "my schedule is cooked");
     assert_eq!(out.room.live_status, LiveStatus::Live);
     assert_eq!(out.room.category.as_deref(), Some("Fortnite"));
+    assert_eq!(out.room.cover, None);
     assert!(!out.streams.is_empty());
     let first = &out.streams[0];
     assert_eq!(first.format, Format::Hls);
@@ -117,9 +122,103 @@ async fn session_is_send_sync_and_concurrent_extracts_agree() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn selection_one_returns_at_most_one_best_stream() {
     let s = replay("live");
-    let out = extract(&s, "https://www.twitch.tv/dakotaz", Selection::One)
-        .await
-        .unwrap();
+    let out = extract(
+        &s,
+        "https://www.twitch.tv/dakotaz",
+        Selection::One(Filter::default()),
+    )
+    .await
+    .unwrap();
     assert_eq!(out.streams.len(), 1);
     assert_eq!(out.streams[0].quality.name, "1080p60");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn selection_one_quality_filter_picks_named_variant() {
+    let s = replay("live");
+    let out = extract(
+        &s,
+        "https://www.twitch.tv/dakotaz",
+        Selection::One(Filter {
+            quality: Some("720p60".into()),
+            line: None,
+            format: None,
+        }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.streams.len(), 1);
+    assert_eq!(out.streams[0].quality.name, "720p60");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn selection_one_unmatching_format_is_no_match_error() {
+    let s = replay("live");
+    let err = extract(
+        &s,
+        "https://www.twitch.tv/dakotaz",
+        Selection::One(Filter {
+            quality: None,
+            line: None,
+            format: Some(Format::Flv),
+        }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        err.category(),
+        livesrc_core::Category::NoMatch,
+        "err: {:?}",
+        err
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reserved_directory_path_is_unsupported_input() {
+    let s = replay("live");
+    let err = extract(&s, "https://www.twitch.tv/directory/all", Selection::All)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.category(),
+        livesrc_core::Category::UnsupportedInput,
+        "err: {:?}",
+        err
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn player_host_matched_by_parsed_host_not_substring() {
+    let s = replay("live");
+    let out = extract(
+        &s,
+        "https://player.twitch.tv/?channel=dakotaz",
+        Selection::All,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.room.room_id, "dakotaz");
+    let err = extract(
+        &s,
+        "https://example.com/player.twitch.tv?channel=dakotaz",
+        Selection::All,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        err.category(),
+        livesrc_core::Category::UnsupportedInput,
+        "err: {:?}",
+        err
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unknown_shorthand_platform_lists_supported_ids() {
+    let s = replay("live");
+    let err = extract(&s, "huya:660000", Selection::All)
+        .await
+        .unwrap_err();
+    assert_eq!(err.category(), livesrc_core::Category::UnsupportedInput);
+    assert!(err.to_string().contains("twitch"), "err: {}", err);
 }

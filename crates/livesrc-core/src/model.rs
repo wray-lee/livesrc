@@ -56,7 +56,48 @@ pub struct Stream {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Selection {
     All,
-    One,
+    One(Filter),
+}
+
+/// Stream filter for Selection::One. None fields match anything.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Filter {
+    pub quality: Option<String>,
+    pub line: Option<String>,
+    pub format: Option<Format>,
+}
+
+impl Filter {
+    /// Pick a quality from a list. Minimal rule: None/"best" -> highest rank,
+    /// "worst" -> lowest rank, else exact name match. None if list empty or name absent.
+    pub fn pick_quality<'a>(&self, qualities: &'a [Quality]) -> Option<&'a Quality> {
+        match self.quality.as_deref() {
+            // first max/min wins (streams arrive pre-sorted; matches old truncate(1))
+            None | Some("best") => qualities.iter().fold(None, |acc, q| {
+                Some(acc.filter(|a| a.rank >= q.rank).unwrap_or(q))
+            }),
+            Some("worst") => qualities.iter().fold(None, |acc, q| {
+                Some(acc.filter(|a| a.rank <= q.rank).unwrap_or(q))
+            }),
+            Some(name) => qualities.iter().find(|q| q.name == name),
+        }
+    }
+
+    /// Keep the first stream matching all set fields (0 or 1 stream out).
+    pub fn apply_filter(&self, streams: Vec<Stream>) -> Vec<Stream> {
+        let qualities: Vec<Quality> = streams.iter().map(|s| s.quality.clone()).collect();
+        let target = self.pick_quality(&qualities).map(|q| q.name.clone());
+        // filter quality set but absent -> no match
+        if self.quality.is_some() && target.is_none() {
+            return Vec::new();
+        }
+        let found = streams.into_iter().find(|s| {
+            target.as_deref().is_none_or(|n| s.quality.name == n)
+                && self.line.as_deref().is_none_or(|l| s.line == l)
+                && self.format.is_none_or(|f| s.format == f)
+        });
+        found.into_iter().collect()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

@@ -4,10 +4,6 @@ use livesrc_core::{extract, Selection, Session};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-/// livesrc: print a playable live stream URL for a room.
-/// Examples:
-///  clip livesrc https://www.twitch.tv/dakotaz
-///  clip livesrc https://www.twitch.tv/dakotaz --json
 #[derive(Parser, Debug)]
 #[command(name = "livesrc", version, about = "Print playable live stream URLs")]
 struct Args {
@@ -29,7 +25,6 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<i32, i32> {
-    // Parse manually so usage errors exit 2 and print to stderr (clap default via try_parse).
     let args = match Args::try_parse() {
         Ok(a) => a,
         Err(e) => {
@@ -38,43 +33,53 @@ fn run() -> Result<i32, i32> {
             return Err(code);
         }
     };
-    // Build session on a tokio runtime (single command at a time).
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .map_err(|_| 1)?;
-    let (tx, rx) = std::sync::mpsc::channel();
     let proxy = args
         .proxy
         .clone()
         .or_else(|| std::env::var("HTTPS_PROXY").ok())
         .or_else(|| std::env::var("https_proxy").ok())
         .or_else(|| std::env::var("ALL_PROXY").ok());
-    let input = args.input.clone();
-    let json = args.json;
-    rt.spawn(async move {
-        let mut b = reqwest::Client::builder()
-            .cookie_store(true)
-            .gzip(true)
-            .brotli(true);
-        if let Some(p) = &proxy {
-            if let Ok(px) = reqwest::Proxy::all(p.as_str()) {
-                b = b.proxy(px);
+    let mut builder = reqwest::Client::builder()
+        .cookie_store(true)
+        .gzip(true)
+        .brotli(true);
+    if let Some(p) = &proxy {
+        match reqwest::Proxy::all(p.as_str()) {
+            Ok(px) => builder = builder.proxy(px),
+            Err(e) => {
+                eprintln!("error: invalid --proxy '{}': {}", p, e);
+                return Err(1);
             }
         }
-        let client = b.build().unwrap_or_else(|_| reqwest::Client::new());
-        let session = Arc::new(Session::new(Arc::new(HttpTransport { client })));
-        let result = extract(&session, &input, Selection::All).await;
-        let _ = tx.send((result, json));
-    });
-    let (result, json_flag) = rx.recv().map_err(|_| 1)?;
+    }
+    let client = match builder.build() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("error: failed to build HTTP client: {}", e);
+            return Err(1);
+        }
+    };
+    let session = Arc::new(Session::new(Arc::new(HttpTransport { client })));
+    let input = args.input.clone();
+    let json = args.json;
+    let rt = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("error: failed to start runtime: {}", e);
+            return Err(1);
+        }
+    };
+    let result = rt.block_on(async move { extract(&session, &input, Selection::All).await });
     match result {
         Ok(extraction) => {
-            if json_flag {
+            if json {
                 match livesrc::render::render_json(&extraction) {
                     Ok(s) => {
                         println!("{}", s);
-                        Ok(livesrc::exit_code_for(&extraction, false))
+                        Ok(livesrc::exit_code_for(&extraction))
                     }
                     Err(_) => Err(1),
                 }
