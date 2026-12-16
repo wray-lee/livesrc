@@ -1,8 +1,23 @@
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use livesrc_core::transport::HttpTransport;
-use livesrc_core::{extract, Selection, Session};
+use livesrc_core::{extract, Filter, Format, Session};
 use std::process::ExitCode;
 use std::sync::Arc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum FormatArg {
+    Flv,
+    Hls,
+}
+
+impl From<FormatArg> for Format {
+    fn from(v: FormatArg) -> Self {
+        match v {
+            FormatArg::Flv => Format::Flv,
+            FormatArg::Hls => Format::Hls,
+        }
+    }
+}
 
 #[derive(Parser, Debug)]
 #[command(name = "livesrc", version, about = "Print playable live stream URLs")]
@@ -15,6 +30,15 @@ struct Args {
     /// Proxy URL (overrides HTTPS_PROXY / ALL_PROXY)
     #[arg(long)]
     proxy: Option<String>,
+    /// Quality to pick: best, worst, exact name, or resolution number (e.g. 720)
+    #[arg(short = 'q', long = "quality")]
+    quality: Option<String>,
+    /// Line (CDN) to pick, by platform name
+    #[arg(long = "line")]
+    line: Option<String>,
+    /// Container format to pick: flv or hls
+    #[arg(long = "format", value_enum, ignore_case = true)]
+    format: Option<FormatArg>,
 }
 
 fn main() -> ExitCode {
@@ -62,6 +86,15 @@ fn run() -> Result<i32, i32> {
     let session = Arc::new(Session::new(Arc::new(HttpTransport { client })));
     let input = args.input.clone();
     let json = args.json;
+    // -q/--line/--format always build Selection::One (also when unset: default
+    // mode picks the single best stream, letting per-quality platforms skip work).
+    // --json wants the full result, so it passes Selection::All.
+    let filter = Filter {
+        quality: args.quality.clone(),
+        line: args.line.clone(),
+        format: args.format.map(Format::from),
+    };
+    let selection = livesrc::build_selection(json, filter);
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -72,7 +105,7 @@ fn run() -> Result<i32, i32> {
             return Err(1);
         }
     };
-    let result = rt.block_on(async move { extract(&session, &input, Selection::All).await });
+    let result = rt.block_on(async move { extract(&session, &input, selection).await });
     match result {
         Ok(extraction) => {
             if json {

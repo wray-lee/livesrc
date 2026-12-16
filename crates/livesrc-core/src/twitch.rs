@@ -255,14 +255,7 @@ impl Platform for Twitch {
                 .insert("Origin".into(), "https://player.twitch.tv".into());
         }
         if let Selection::One(filter) = selection {
-            let filtered = filter.apply_filter(streams);
-            if filtered.is_empty() {
-                return Err(Error::NoMatch(format!(
-                    "twitch {}: no stream matches quality={:?} line={:?} format={:?}",
-                    login, filter.quality, filter.line, filter.format
-                )));
-            }
-            streams = filtered;
+            streams = filter.select(streams, "twitch", &login)?;
         }
         Ok(Extraction {
             schema_version: SCHEMA_VERSION,
