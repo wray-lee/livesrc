@@ -6,6 +6,7 @@ mod douyu;
 pub mod error;
 pub mod hls;
 mod huya;
+mod kuaishou;
 pub mod model;
 mod platform;
 pub mod session;
@@ -89,6 +90,7 @@ pub async fn extract(
         Arc::new(huya::Huya),
         Arc::new(douyu::Douyu),
         Arc::new(bilibili::Bilibili),
+        Arc::new(kuaishou::Kuaishou),
     ];
     let supported = platforms
         .iter()
@@ -121,6 +123,9 @@ pub async fn extract(
     // for replay the fixture URL already points at the final host.
     for p in &platforms {
         if let Some(login) = p.match_url(&url) {
+            // Short link (empty identifier): hand the URL through unchanged so the
+            // platform can fetch it, follow the redirect and normalise from final_url.
+            let login = if login.is_empty() { url.clone() } else { login };
             return p.extract(session, &login, &selection).await;
         }
     }

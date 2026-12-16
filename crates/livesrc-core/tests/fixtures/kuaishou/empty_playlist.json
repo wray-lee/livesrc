@@ -1,0 +1,10 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://live.kuaishou.com/u/emptyList1",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "<!DOCTYPE html><html><head><title>kuaishou</title></head><body><script>window.__INITIAL_STATE__={\"liveroom\":{\"activeIndex\":0,\"playList\":[],\"loading\":false}};(function(){var s;</script></body></html>"
+ }
+]

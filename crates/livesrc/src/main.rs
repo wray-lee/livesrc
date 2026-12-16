@@ -219,8 +219,13 @@ fn run() -> i32 {
                         3
                     }
                     Err(livesrc::render::RenderError::NoStreams) => {
-                        let text = livesrc::render::render_offline(&extraction, lang, color_stderr);
-                        let _ = write!(anstream::stderr(), "{}", text);
+                        // Live but no streams (e.g. CDN switch): distinct from offline.
+                        let _ = writeln!(
+                            anstream::stderr(),
+                            "error: room is live but has no stream yet ({} {})",
+                            extraction.room.platform,
+                            extraction.room.room_id
+                        );
                         1
                     }
                 }
