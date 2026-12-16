@@ -1,6 +1,7 @@
 //! livesrc-core: resolve a live room from user input into stream URLs.
 //! Single public extract entry (Seam A); platform implementations stay internal.
 
+mod bilibili;
 mod douyu;
 pub mod error;
 pub mod hls;
@@ -81,8 +82,11 @@ pub async fn extract(
         ));
     }
     // Single registry: add a platform = new module + one line here.
-    let platforms: Vec<Arc<dyn platform::Platform>> =
-        vec![Arc::new(twitch::Twitch), Arc::new(douyu::Douyu)];
+    let platforms: Vec<Arc<dyn platform::Platform>> = vec![
+        Arc::new(twitch::Twitch),
+        Arc::new(douyu::Douyu),
+        Arc::new(bilibili::Bilibili),
+    ];
     let supported = platforms
         .iter()
         .map(|p| p.id())
