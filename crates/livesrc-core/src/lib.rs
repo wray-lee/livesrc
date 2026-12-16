@@ -22,48 +22,79 @@ pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection
 pub use session::Session;
 
 use std::sync::Arc;
+use transport::Request;
 
-/// Extract the first URL-like token from arbitrary pasted text (share text).
-/// shortcut: whitespace split; upgrade when a URL is glued to CJK punctuation.
+/// Max requests spent following short links when no platform matches the URL.
+const MAX_SHORT_LINK_FETCHES: usize = 3;
+
+/// Extract the first URL from arbitrary pasted text (share text).
+/// Scans for the earliest http:// / https:// / www. token and keeps ASCII
+/// URL characters, so URLs glued to CJK share text or punctuation still work.
 pub fn first_url(input: &str) -> Option<String> {
-    for tok in input.split_whitespace() {
-        let t = tok.trim_matches(|c: char| {
+    let lower = input.to_ascii_lowercase();
+    let mut starts: Vec<usize> = ["http://", "https://", "www."]
+        .iter()
+        .flat_map(|pat| lower.match_indices(pat).map(move |(i, _)| i))
+        .filter(|&i| {
+            input[..i].chars().next_back().is_none_or(|c| {
+                !c.is_ascii_alphanumeric() && !matches!(c, '.' | '/' | '-' | '_' | '@')
+            })
+        })
+        .collect();
+    starts.sort_unstable();
+    for start in starts {
+        let rest = &input[start..];
+        let end = rest
+            .char_indices()
+            .find(|&(_, c)| {
+                !c.is_ascii_graphic()
+                    || matches!(c, '"' | '\'' | '<' | '>' | '`' | '|' | '\\' | '^')
+            })
+            .map(|(i, _)| i)
+            .unwrap_or(rest.len());
+        let token = rest[..end].trim_end_matches(|c: char| {
             matches!(
                 c,
-                '"' | '\''
-                    | '<'
-                    | '>'
-                    | '('
-                    | ')'
-                    | '['
-                    | ']'
-                    | '{'
-                    | '}'
-                    | '，'
-                    | '。'
-                    | '、'
-                    | '；'
-                    | '：'
+                '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\'' | '"'
             )
         });
-        if t.contains("://") || t.starts_with("www.") {
-            return Some(t.to_string());
+        let has_body = ["http://", "https://", "www."]
+            .iter()
+            .any(|pat| token.to_ascii_lowercase().starts_with(pat) && token.len() > pat.len());
+        if has_body {
+            return Some(token.to_string());
         }
-    }
-    // Whole input may be a bare URL without scheme handled above; also accept single token URL.
-    let t = input.trim();
-    if t.contains("://") {
-        return Some(t.to_string());
     }
     None
 }
 
 fn with_scheme(u: &str) -> String {
-    if u.starts_with("http://") || u.starts_with("https://") {
+    let http = u
+        .get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case("http://"));
+    let https = u
+        .get(..8)
+        .is_some_and(|p| p.eq_ignore_ascii_case("https://"));
+    if http || https {
         u.to_string()
     } else {
         format!("https://{}", u)
     }
+}
+
+fn match_platform<'a>(
+    platforms: &'a [Arc<dyn platform::Platform>],
+    url: &str,
+) -> Option<(&'a Arc<dyn platform::Platform>, String)> {
+    for p in platforms {
+        if let Some(id) = p.match_url(url) {
+            // Short link (empty identifier): hand the URL through unchanged so the
+            // platform can fetch it, follow the redirect and normalise from final_url.
+            let login = if id.is_empty() { url.to_string() } else { id };
+            return Some((p, login));
+        }
+    }
+    None
 }
 
 /// The single public extract entry (Seam A).
@@ -99,7 +130,7 @@ pub async fn extract(
         .map(|p| p.id())
         .collect::<Vec<_>>()
         .join(", ");
-    // platform:room shorthand (e.g. twitch:dakotaz)
+    // platform:room shorthand (e.g. twitch:dakotaz); platform id is case-insensitive
     if let Some((plat, room)) = trimmed.split_once(':') {
         let rest = room.trim();
         if !rest.is_empty() && !rest.contains("://") && !trimmed.contains("://") {
@@ -120,15 +151,38 @@ pub async fn extract(
     }
     let raw_url = first_url(trimmed)
         .ok_or_else(|| Error::UnsupportedInput("no URL found in input".into()))?;
-    let url = with_scheme(&raw_url);
-    // Follow redirects for short links is handled by the real transport client;
-    // for replay the fixture URL already points at the final host.
-    for p in &platforms {
-        if let Some(login) = p.match_url(&url) {
-            // Short link (empty identifier): hand the URL through unchanged so the
-            // platform can fetch it, follow the redirect and normalise from final_url.
-            let login = if login.is_empty() { url.clone() } else { login };
+    let mut url = with_scheme(&raw_url);
+    if let Some((p, login)) = match_platform(&platforms, &url) {
+        return p.extract(session, &login, &selection).await;
+    }
+    // Opaque short links: GET through the transport (real client follows redirects)
+    // and re-match on Response.final_url, bounded to MAX_SHORT_LINK_FETCHES requests.
+    // Transport errors and non-redirecting responses fall through to unsupported.
+    for _ in 0..MAX_SHORT_LINK_FETCHES {
+        let Ok(resp) = session
+            .transport
+            .send(&Request {
+                method: "GET".into(),
+                url: url.clone(),
+                headers: vec![],
+                body: None,
+            })
+            .await
+        else {
+            break;
+        };
+        let next = resp.final_url.trim().to_string();
+        if next.is_empty() || next == url {
+            break;
+        }
+        url = next;
+        if let Some((p, login)) = match_platform(&platforms, &url) {
             return p.extract(session, &login, &selection).await;
+        }
+        // Real transport resolves redirects itself (final status is non-3xx), so
+        // only replay fixtures chain hops explicitly; stop once resolved.
+        if !(300..400).contains(&resp.status) {
+            break;
         }
     }
     Err(Error::UnsupportedInput(format!(

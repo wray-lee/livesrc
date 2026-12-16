@@ -3,7 +3,7 @@ use livesrc::render::{
     color_enabled, hyperlink_enabled, resolve_when, scan_color_flag, ColorWhen, Lang,
 };
 use livesrc_core::transport::HttpTransport;
-use livesrc_core::{extract, Selection, Session};
+use livesrc_core::{extract, Filter, Format, Session};
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -21,6 +21,21 @@ impl From<ColorArg> for ColorWhen {
             ColorArg::Auto => ColorWhen::Auto,
             ColorArg::Always => ColorWhen::Always,
             ColorArg::Never => ColorWhen::Never,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum FormatArg {
+    Flv,
+    Hls,
+}
+
+impl From<FormatArg> for Format {
+    fn from(v: FormatArg) -> Self {
+        match v {
+            FormatArg::Flv => Format::Flv,
+            FormatArg::Hls => Format::Hls,
         }
     }
 }
@@ -65,8 +80,15 @@ struct Args {
     /// Verbose: request log on stderr (ticket 04)
     #[arg(short = 'v', long)]
     verbose: bool,
-    // Reserved for ticket 03 (easy extension point):
-    // quality: Option<String>, line: Option<String>, format: Option<Format>
+    /// Quality to pick: best, worst, exact name, or resolution number (e.g. 720)
+    #[arg(short = 'q', long = "quality")]
+    quality: Option<String>,
+    /// Line (CDN) to pick, by platform name
+    #[arg(long = "line")]
+    line: Option<String>,
+    /// Container format to pick: flv or hls
+    #[arg(long = "format", value_enum, ignore_case = true)]
+    format: Option<FormatArg>,
     // Reserved for ticket 04:
     // cookies: Option<PathBuf>
 }
@@ -150,6 +172,14 @@ fn run() -> i32 {
     let input = args.input.clone();
     let json = args.json;
     let full = args.full;
+    // Default mode always uses Selection::One so per-quality platforms skip
+    // unused qualities; --json and -F want every stream (Selection::All).
+    let filter = Filter {
+        quality: args.quality.clone(),
+        line: args.line.clone(),
+        format: args.format.map(Format::from),
+    };
+    let selection = livesrc::build_selection(json || full, filter);
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -178,7 +208,7 @@ fn run() -> i32 {
     } else {
         None
     };
-    let result = rt.block_on(async move { extract(&session, &input, Selection::All).await });
+    let result = rt.block_on(async move { extract(&session, &input, selection).await });
     if let Some(bar) = &spinner {
         bar.finish_and_clear();
     }

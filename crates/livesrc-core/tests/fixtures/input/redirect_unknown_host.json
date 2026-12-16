@@ -1,0 +1,16 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://httpbingo.org/relative-redirect/1",
+  "body_contains": null,
+  "status": 302,
+  "headers": [
+   [
+    "Location",
+    "/get"
+   ]
+  ],
+  "body": "",
+  "final_url": "https://httpbingo.org/get"
+ }
+]

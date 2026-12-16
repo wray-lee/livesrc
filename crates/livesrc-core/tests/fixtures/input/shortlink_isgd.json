@@ -1,0 +1,16 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://is.gd/fvaJ9e",
+  "body_contains": null,
+  "status": 301,
+  "headers": [
+   [
+    "Location",
+    "https://www.twitch.tv/dakotaz"
+   ]
+  ],
+  "body": "",
+  "final_url": "https://www.twitch.tv/dakotaz"
+ }
+]
