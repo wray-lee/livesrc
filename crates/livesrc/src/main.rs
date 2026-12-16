@@ -80,7 +80,7 @@ struct Args {
     #[arg(long)]
     proxy: Option<String>,
     /// Color output: auto, always, never (overrides NO_COLOR/CLICOLOR; default auto)
-    #[arg(long, value_enum)]
+    #[arg(long, value_enum, hide_possible_values = true)]
     color: Option<ColorArg>,
     /// Verbose: request log on stderr (credentials redacted)
     #[arg(short = 'v', long)]
@@ -95,7 +95,12 @@ struct Args {
     #[arg(long = "line")]
     line: Option<String>,
     /// Container format to pick: flv or hls
-    #[arg(long = "format", value_enum, ignore_case = true)]
+    #[arg(
+        long = "format",
+        value_enum,
+        ignore_case = true,
+        hide_possible_values = true
+    )]
     format: Option<FormatArg>,
     /// Print help
     #[arg(short = 'h', long = "help", action = ArgAction::Help)]
@@ -205,7 +210,7 @@ fn localized_command(lang: Lang) -> clap::Command {
     // Headings via template: clap hardcodes "Usage" in {usage-heading},
     // and {positionals}/{options} print no titles, so carry the words here.
     let template = format!(
-        "{{before-help}}{{about-with-newline}}\n{usage}: {{usage}}\n\n{args_h}:\n{{positionals}}\n{opts_h}:\n{{options}}{{after-help}}"
+        "{{before-help}}{{about-with-newline}}\n{usage}: {{usage}}\n\n{args_h}:\n{{positionals}}\n\n{opts_h}:\n{{options}}{{after-help}}"
     );
     cmd.help_template(template)
 }

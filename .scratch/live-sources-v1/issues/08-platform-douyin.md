@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] a_bogus 有已知答案测试：固定时间和随机数，结果与参照实现一致
 - [x] 登录墙、已下播、假原画三种情况能被识别，并映射到对应的错误类别或开播状态

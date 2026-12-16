@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] 短号能解析成真实房间号
 - [x] 在播、未开播、房间不存在三种情况都有 fixture 测试

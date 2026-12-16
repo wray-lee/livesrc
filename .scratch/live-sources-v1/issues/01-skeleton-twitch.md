@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] `livesrc <twitch 频道 URL>` 对在播频道输出一条 HLS URL，可以用 mpv 播放（手动验证一次，并在工单里记录）
 - [x] `--json` 输出的直播间包含平台、房间号、标题、主播、开播状态，以及按清晰度排序的流地址列表，其中包括 source 和 audio_only

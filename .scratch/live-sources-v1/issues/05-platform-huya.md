@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] 在播、未开播、房间不存在三种情况都有 fixture 测试
 - [x] 每个清晰度下每条线路都给出 FLV 和 HLS 两种地址（HDR 命名档位跳过，见日志）
