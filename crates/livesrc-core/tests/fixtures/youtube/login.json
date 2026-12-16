@@ -1,0 +1,10 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://www.youtube.com/youtubei/v1/player",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\",\"reason\":\"Sign in to confirm you're not a bot.\"},\"videoDetails\":{\"videoId\":\"AZYURNlGjdA\"}}"
+ }
+]

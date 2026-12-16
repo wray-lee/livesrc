@@ -1,0 +1,10 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://www.youtube.com/youtubei/v1/player",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"playabilityStatus\":{\"status\":\"UNPLAYABLE\",\"reason\":\"The uploader has not made this video available in your country.\"},\"videoDetails\":{\"videoId\":\"AZYURNlGjdA\",\"title\":\"x\",\"author\":\"y\"}}"
+ }
+]

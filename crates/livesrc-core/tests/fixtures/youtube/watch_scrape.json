@@ -1,0 +1,26 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://www.youtube.com/youtubei/v1/player",
+  "body_contains": "1NnJYU17ulc",
+  "status": 200,
+  "headers": [],
+  "body": "{\"playabilityStatus\":{\"status\":\"OK\",\"playableInEmbed\":true,\"liveStreamability\":{\"liveStreamabilityRenderer\":{\"videoId\":\"1NnJYU17ulc\",\"broadcastId\":\"1\",\"pollDelayMs\":\"30000\"}}},\"videoDetails\":{\"videoId\":\"1NnJYU17ulc\",\"title\":\"Live High-Definition Views from the International Space Station (Official NASA Stream)\",\"author\":\"NASA\",\"isLive\":true,\"isLiveContent\":true,\"viewCount\":\"146468\",\"channelId\":\"UCLA_DiR1FfKNvjuUpBHmylQ\"},\"microformat\":{\"playerMicroformatRenderer\":{\"category\":null}},\"streamingData\":{}}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://www.youtube.com/watch?v=1NnJYU17ulc",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "<!DOCTYPE html><html><head><title>Live High-Definition Views from the International Space Station (Official NASA Stream) - YouTube</title><link rel=\"canonical\" href=\"https://www.youtube.com/watch?v=1NnJYU17ulc\"><meta property=\"og:title\" content=\"Live High-Definition Views from the International Space Station (Official NASA Stream)\"><meta property=\"og:url\" content=\"https://www.youtube.com/watch?v=1NnJYU17ulc\"></head><body><script nonce=\"x\">var ytInitialPlayerResponse = {\"playabilityStatus\":{\"status\":\"OK\",\"playableInEmbed\":true,\"liveStreamability\":{\"liveStreamabilityRenderer\":{\"videoId\":\"1NnJYU17ulc\",\"broadcastId\":\"1\",\"pollDelayMs\":\"30000\"}}},\"videoDetails\":{\"videoId\":\"1NnJYU17ulc\",\"title\":\"Live High-Definition Views from the International Space Station (Official NASA Stream)\",\"author\":\"NASA\",\"isLive\":true,\"isLiveContent\":true,\"viewCount\":\"146468\",\"channelId\":\"UCLA_DiR1FfKNvjuUpBHmylQ\"},\"microformat\":{\"playerMicroformatRenderer\":{\"category\":null}},\"streamingData\":{\"hlsManifestUrl\":\"https://manifest.googlevideo.com/api/manifest/hls_variant/placeholder/itag/96/playlist/index.m3u8\"}};</script></body></html>"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://manifest.googlevideo.com/api/manifest/hls_variant/placeholder/itag/",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "#EXTM3U\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-STREAM-INF:BANDWIDTH=269034,CODECS=\"mp4a.40.5,avc1.42C00B\",RESOLUTION=256x144,FRAME-RATE=15,VIDEO-RANGE=SDR,CLOSED-CAPTIONS=NONE\nhttps://manifest.googlevideo.com/api/manifest/hls_playlist/placeholder/itag/91/playlist/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=507418,CODECS=\"mp4a.40.5,avc1.4D4015\",RESOLUTION=426x240,FRAME-RATE=30,VIDEO-RANGE=SDR,CLOSED-CAPTIONS=NONE\nhttps://manifest.googlevideo.com/api/manifest/hls_playlist/placeholder/itag/92/playlist/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=962461,CODECS=\"mp4a.40.2,avc1.4D401E\",RESOLUTION=640x360,FRAME-RATE=30,VIDEO-RANGE=SDR,CLOSED-CAPTIONS=NONE\nhttps://manifest.googlevideo.com/api/manifest/hls_playlist/placeholder/itag/93/playlist/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1282517,CODECS=\"mp4a.40.2,avc1.4D401F\",RESOLUTION=854x480,FRAME-RATE=30,VIDEO-RANGE=SDR,CLOSED-CAPTIONS=NONE\nhttps://manifest.googlevideo.com/api/manifest/hls_playlist/placeholder/itag/94/playlist/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2447970,CODECS=\"mp4a.40.2,avc1.4D401F\",RESOLUTION=1280x720,FRAME-RATE=30,VIDEO-RANGE=SDR,CLOSED-CAPTIONS=NONE\nhttps://manifest.googlevideo.com/api/manifest/hls_playlist/placeholder/itag/95/playlist/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4561186,CODECS=\"mp4a.40.2,avc1.640028\",RESOLUTION=1920x1080,FRAME-RATE=30,VIDEO-RANGE=SDR,CLOSED-CAPTIONS=NONE\nhttps://manifest.googlevideo.com/api/manifest/hls_playlist/placeholder/itag/96/playlist/index.m3u8\n"
+ }
+]

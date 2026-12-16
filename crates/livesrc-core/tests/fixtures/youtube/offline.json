@@ -1,0 +1,10 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://www.youtube.com/youtubei/v1/player",
+  "body_contains": "1NnJYU17ulc",
+  "status": 200,
+  "headers": [],
+  "body": "{\"playabilityStatus\":{\"status\":\"OK\",\"reason\":\"This live event has ended.\",\"playableInEmbed\":true},\"videoDetails\":{\"videoId\":\"1NnJYU17ulc\",\"title\":\"Live High-Definition Views from the International Space Station (Official NASA Stream)\",\"author\":\"NASA\",\"isLive\":false,\"isLiveContent\":true,\"viewCount\":\"146468\",\"channelId\":\"UCLA_DiR1FfKNvjuUpBHmylQ\"},\"microformat\":{\"playerMicroformatRenderer\":{\"category\":null}},\"streamingData\":{}}"
+ }
+]

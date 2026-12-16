@@ -1,0 +1,10 @@
+[
+ {
+  "method": "POST",
+  "url_prefix": "https://www.youtube.com/youtubei/v1/player",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "{\"playabilityStatus\":{\"status\":\"OK\"},\"streamingData\":{\"hlsManifestUrl\":\"https://manifest.googlevideo.com/api/manifest/hls_variant/n/abc123challenge/source/yt_live_broadcast/playlist/index.m3u8\"},\"videoDetails\":{\"videoId\":\"AZYURNlGjdA\",\"title\":\"x\",\"author\":\"y\",\"isLive\":true}}"
+ }
+]

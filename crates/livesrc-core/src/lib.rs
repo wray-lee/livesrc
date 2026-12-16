@@ -14,6 +14,7 @@ mod platform;
 pub mod session;
 pub mod transport;
 mod twitch;
+mod youtube;
 
 pub use douyu::compute_auth as douyu_compute_auth;
 
@@ -131,6 +132,7 @@ pub async fn extract(
         Arc::new(bilibili::Bilibili),
         Arc::new(kuaishou::Kuaishou),
         Arc::new(douyin::Douyin),
+        Arc::new(youtube::Youtube),
     ];
     let supported = platforms
         .iter()
