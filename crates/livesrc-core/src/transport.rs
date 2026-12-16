@@ -47,15 +47,10 @@ impl Transport for HttpTransport {
         if let Some(body) = &req.body {
             b = b.body(body.clone());
         }
-        let resp = b.send().await.map_err(|e| {
-            let detail = format!(
-                "{} | is_timeout={} is_connect={}",
-                e,
-                e.is_timeout(),
-                e.is_connect()
-            );
-            Error::NetworkUnreachable(detail)
-        })?;
+        let resp = b
+            .send()
+            .await
+            .map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
         let status = resp.status().as_u16();
         let final_url = resp.url().to_string();
         let headers: Vec<(String, String)> = resp
@@ -63,15 +58,10 @@ impl Transport for HttpTransport {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or_default().to_string()))
             .collect();
-        let body = resp.text().await.map_err(|e| {
-            let detail = format!(
-                "{} | is_timeout={} is_connect={}",
-                e,
-                e.is_timeout(),
-                e.is_connect()
-            );
-            Error::NetworkUnreachable(detail)
-        })?;
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| Error::NetworkUnreachable(e.to_string()))?;
         Ok(Response {
             status,
             headers,
@@ -242,6 +232,7 @@ pub struct RecordEntry {
 pub fn is_secret_name(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     n == "sig"
+        || n.contains("session")
         || n.contains("token")
         || n.contains("secret")
         || n.contains("password")
@@ -260,7 +251,7 @@ pub fn is_secret_name(name: &str) -> bool {
                 | "mstoken"
                 | "a_bogus"
                 | "sessdata"
-                | "session"
+                | "w_rid"
         )
 }
 
@@ -327,27 +318,9 @@ fn is_retryable_status(status: u16) -> bool {
     status == 429 || (500..=599).contains(&status)
 }
 
-fn is_transient(e: &Error) -> bool {
-    if !matches!(e, Error::NetworkUnreachable(_)) {
-        return false;
-    }
-    let m = e.to_string().to_ascii_lowercase();
-    [
-        "timed out",
-        "timeout",
-        "connection",
-        "connect",
-        "reset",
-        "broken pipe",
-        "temporar",
-    ]
-    .iter()
-    .any(|k| m.contains(k))
-        && !m.contains("no fixture")
-}
-
-/// Transport wrapper adding bounded retries (429/5xx and transient network
-/// errors), the -v request log, and optional fixture recording.
+/// Transport wrapper adding bounded retries (HTTP 429 and 5xx only;
+/// transport errors return immediately), the -v request log, and optional
+/// fixture recording.
 pub struct ManagedTransport {
     pub inner: Arc<dyn Transport>,
     pub ctx: Arc<TransportCtx>,
@@ -384,11 +357,6 @@ impl Transport for ManagedTransport {
                     return Ok(resp);
                 }
                 Err(e) => {
-                    if attempt < MAX_RETRIES && is_transient(&e) {
-                        attempt += 1;
-                        sleep_backoff(delay_ms, attempt).await;
-                        continue;
-                    }
                     if verbosity == Verbosity::Verbose {
                         if let Some(s) = &sink {
                             s(&format!(

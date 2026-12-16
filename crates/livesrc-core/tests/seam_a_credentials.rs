@@ -191,9 +191,11 @@ fn proxy_precedence_cli_over_config_over_env() {
 
 #[test]
 fn redaction_hides_cookie_token_sig_and_bogus_values() {
-    let line = "GET https://x.example/?a_bogus=SECRET1&sig=SECRET2&name=keep&token=SECRET3 Cookie: SESSDATA=SECRET4; auth-token=SECRET5";
+    let line = "GET https://x.example/?a_bogus=SECRET1&sig=SECRET2&name=keep&token=SECRET3&sessionid=SECRET6&w_rid=SECRET7 Cookie: SESSDATA=SECRET4; auth-token=SECRET5";
     let out = redact_line(line);
-    for secret in ["SECRET1", "SECRET2", "SECRET3", "SECRET4", "SECRET5"] {
+    for secret in [
+        "SECRET1", "SECRET2", "SECRET3", "SECRET4", "SECRET5", "SECRET6", "SECRET7",
+    ] {
         assert!(!out.contains(secret), "leaked {} in: {}", secret, out);
     }
     assert!(out.contains("name=keep"), "kept param redacted: {}", out);
@@ -415,7 +417,7 @@ async fn does_not_retry_on_404_or_401() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn retries_transient_network_error_bounded() {
+async fn transport_errors_are_not_retried() {
     struct Down {
         calls: AtomicUsize,
     }
@@ -447,9 +449,52 @@ async fn retries_transient_network_error_bounded() {
         .await
         .unwrap_err();
     assert_eq!(err.category(), Category::NetworkUnreachable);
-    assert_eq!(down.calls.load(Ordering::SeqCst), 3, "bounded at 2 retries");
+    assert_eq!(
+        down.calls.load(Ordering::SeqCst),
+        1,
+        "transport errors are not retried"
+    );
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn retries_on_5xx_then_success() {
+    struct Flaky5xx {
+        calls: AtomicUsize,
+    }
+    #[async_trait::async_trait]
+    impl Transport for Flaky5xx {
+        async fn send(&self, _req: &Request) -> Result<Response, livesrc_core::Error> {
+            let n = self.calls.fetch_add(1, Ordering::SeqCst);
+            let status = if n < 2 { 503 } else { 200 };
+            Ok(Response {
+                status,
+                headers: vec![],
+                body: "x".into(),
+                final_url: "https://x.example/".into(),
+            })
+        }
+    }
+    let flaky = Arc::new(Flaky5xx {
+        calls: AtomicUsize::new(0),
+    });
+    let ctx = Arc::new(TransportCtx::new());
+    ctx.set_retry_delay(1);
+    let managed = ManagedTransport {
+        inner: flaky.clone(),
+        ctx,
+    };
+    let resp = managed
+        .send(&Request {
+            method: "GET".into(),
+            url: "https://x.example/".into(),
+            headers: vec![],
+            body: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(resp.status, 200);
+    assert_eq!(flaky.calls.load(Ordering::SeqCst), 3);
+}
 // ---------------- invalid credentials (401) ----------------
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

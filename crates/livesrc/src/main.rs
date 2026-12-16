@@ -107,12 +107,22 @@ fn run() -> i32 {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let cfg = Config::load_from(&config_path());
     let cfg_color = cfg.color.clone();
-    let when = resolve_when(
-        scan_color_flag_with_config(&argv, cfg_color.as_deref()),
+    let resolved = resolve_when(
+        scan_color_flag(&argv),
         env_non_empty("NO_COLOR"),
         env_non_empty("CLICOLOR_FORCE"),
         std::env::var_os("CLICOLOR").is_some_and(|v| v == "0"),
     );
+    // config.toml color only fills the gap: no --color flag and no color env vars.
+    let when = if resolved == ColorWhen::Auto {
+        match cfg_color.as_deref() {
+            Some("always") => ColorWhen::Always,
+            Some("never") => ColorWhen::Never,
+            _ => ColorWhen::Auto,
+        }
+    } else {
+        resolved
+    };
     set_global_color(when);
     let args = match Args::try_parse() {
         Ok(a) => a,
@@ -200,7 +210,15 @@ fn run() -> i32 {
     let filter = Filter {
         quality: args.quality.clone(),
         line: args.line.clone(),
-        format: args.format.map(Format::from),
+        format: args.format.map(Format::from).or_else(|| {
+            cfg.format
+                .as_deref()
+                .and_then(|f| match f.trim().to_ascii_lowercase().as_str() {
+                    "flv" => Some(Format::Flv),
+                    "hls" => Some(Format::Hls),
+                    _ => None,
+                })
+        }),
     };
     let selection = livesrc::build_selection(json || full, filter);
     let rt = match tokio::runtime::Builder::new_multi_thread()
@@ -288,19 +306,6 @@ fn run() -> i32 {
             let _ = write!(anstream::stderr(), "{}", text);
             1
         }
-    }
-}
-
-fn scan_color_flag_with_config(argv: &[String], cfg_color: Option<&str>) -> Option<ColorWhen> {
-    let cli = scan_color_flag(argv);
-    if cli.is_some() {
-        return cli;
-    }
-    match cfg_color {
-        Some("always") => Some(ColorWhen::Always),
-        Some("never") => Some(ColorWhen::Never),
-        Some("auto") => None,
-        _ => None,
     }
 }
 
