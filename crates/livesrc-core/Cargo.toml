@@ -12,5 +12,7 @@ thiserror.workspace = true
 async-trait.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
+md-5 = "0.11"
+base64 = "0.22"
 
 [dev-dependencies]

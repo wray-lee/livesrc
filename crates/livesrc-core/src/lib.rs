@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod hls;
+mod huya;
 pub mod model;
 mod platform;
 pub mod session;
@@ -10,6 +11,7 @@ pub mod transport;
 mod twitch;
 
 pub use error::{Category, Error};
+pub use huya::build_anticode;
 pub use model::{Extraction, Filter, Format, LiveStatus, Quality, Room, Selection, Stream};
 pub use session::Session;
 
@@ -78,7 +80,8 @@ pub async fn extract(
         ));
     }
     // Single registry: add a platform = new module + one line here.
-    let platforms: Vec<Arc<dyn platform::Platform>> = vec![Arc::new(twitch::Twitch)];
+    let platforms: Vec<Arc<dyn platform::Platform>> =
+        vec![Arc::new(twitch::Twitch), Arc::new(huya::Huya)];
     let supported = platforms
         .iter()
         .map(|p| p.id())
