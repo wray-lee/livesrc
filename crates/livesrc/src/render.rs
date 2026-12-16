@@ -60,6 +60,37 @@ pub fn resolve_when(
     ColorWhen::Auto
 }
 
+/// Find the --color flag in raw argv (program name already skipped) before clap
+/// parses, so clap help/errors get the same choice as the output streams.
+/// Stops at `--`; a later flag wins; None when omitted (auto).
+pub fn scan_color_flag<S: AsRef<str>>(argv: &[S]) -> Option<ColorWhen> {
+    let mut flag = None;
+    let mut i = 0;
+    while i < argv.len() {
+        let a = argv[i].as_ref();
+        if a == "--" {
+            break;
+        }
+        let value = if let Some(v) = a.strip_prefix("--color=") {
+            Some(v)
+        } else if a == "--color" {
+            i += 1;
+            argv.get(i).map(|v| v.as_ref())
+        } else {
+            None
+        };
+        if let Some(v) = value {
+            flag = Some(match v {
+                "always" => ColorWhen::Always,
+                "never" => ColorWhen::Never,
+                _ => ColorWhen::Auto,
+            });
+        }
+        i += 1;
+    }
+    flag
+}
+
 pub fn color_enabled(when: ColorWhen, is_tty: bool, term_dumb: bool) -> bool {
     match when {
         ColorWhen::Always => true,
@@ -217,7 +248,11 @@ pub fn render_full(extraction: &Extraction, opts: &RenderOpts) -> String {
         },
         opts.color && room.live_status == LiveStatus::Live,
     );
-    let room_label = hyperlink(&room.web_url, &room.room_id, opts.hyperlink);
+    let room_label = if room.web_url.is_empty() {
+        room.room_id.clone()
+    } else {
+        hyperlink(&room.web_url, &room.room_id, opts.hyperlink)
+    };
     out.push_str(&format!("{} {} {}\n", badge, room.platform, room_label));
     let rows: Vec<(&str, String)> = {
         let mut v: Vec<(&str, String)> = Vec::new();
@@ -239,27 +274,25 @@ pub fn render_full(extraction: &Extraction, opts: &RenderOpts) -> String {
                 room.streamer.clone(),
             ));
         }
-        if let Some(cat) = &room.category {
-            if !cat.is_empty() {
-                let mut val = cat.clone();
-                if let Some(viewers) = room.viewers {
-                    val.push_str(&format!(
-                        "  {} {}",
-                        match lang {
-                            Lang::Zh => "观众",
-                            Lang::En => "viewers",
-                        },
-                        fmt_viewers(viewers, lang)
-                    ));
-                }
-                v.push((
+        if let Some(cat) = room.category.as_deref().filter(|s| !s.is_empty()) {
+            let mut val = cat.to_string();
+            if let Some(viewers) = room.viewers {
+                val.push_str(&format!(
+                    "  {} {}",
                     match lang {
-                        Lang::Zh => "分区",
-                        Lang::En => "Category",
+                        Lang::Zh => "观众",
+                        Lang::En => "viewers",
                     },
-                    val,
+                    fmt_viewers(viewers, lang)
                 ));
             }
+            v.push((
+                match lang {
+                    Lang::Zh => "分区",
+                    Lang::En => "Category",
+                },
+                val,
+            ));
         } else if let Some(viewers) = room.viewers {
             v.push((
                 match lang {
@@ -275,7 +308,7 @@ pub fn render_full(extraction: &Extraction, opts: &RenderOpts) -> String {
                     Lang::Zh => "房间",
                     Lang::En => "Room",
                 },
-                hyperlink(&room.web_url, &room.web_url, opts.hyperlink),
+                room.web_url.clone(),
             ));
         }
         v

@@ -2,7 +2,8 @@
 //! all error categories (zh/en), lang detect, pipe opts, headers hint, help examples.
 use livesrc::render::{
     color_enabled, hyperlink_enabled, render_default, render_error, render_full,
-    render_headers_hint, render_json, render_offline, resolve_when, ColorWhen, Lang, RenderOpts,
+    render_headers_hint, render_json, render_offline, resolve_when, scan_color_flag, ColorWhen,
+    Lang, RenderOpts,
 };
 use livesrc_core::{Category, Error, Extraction, Format, LiveStatus, Quality, Room, Stream};
 use std::collections::HashMap;
@@ -284,6 +285,48 @@ fn full_hyperlink_osc8_wraps_room_id_only() {
     // URL text must not be wrapped as a link.
     let url_line = out.lines().find(|l| l.contains("playlist/AAA")).unwrap();
     assert!(!url_line.contains("\x1b]8"), "{url_line:?}");
+    // The Room row prints the URL as plain text, never as an OSC 8 link.
+    assert!(
+        out.contains("房间 https://www.twitch.tv/dakotaz\n"),
+        "{out:?}"
+    );
+    // Exactly one OSC 8 link pair (open + close) in the whole output.
+    assert_eq!(out.matches("\x1b]8;;").count(), 2, "{out:?}");
+}
+
+#[test]
+fn full_hyperlink_empty_web_url_emits_no_osc8() {
+    let mut room = sample_room(LiveStatus::Live);
+    room.web_url = String::new();
+    let ex = Extraction {
+        schema_version: 1,
+        room,
+        streams: vec![],
+    };
+    let opts = RenderOpts {
+        color: false,
+        hyperlink: true,
+        lang: Lang::En,
+    };
+    let out = render_full(&ex, &opts);
+    assert!(!out.contains('\x1b'), "{out:?}");
+    assert!(out.starts_with("● LIVE twitch dakotaz\n"), "{out:?}");
+    assert!(!out.contains("Room"), "{out:?}");
+}
+
+#[test]
+fn full_empty_category_still_shows_viewers_row() {
+    let mut room = sample_room(LiveStatus::Live);
+    room.category = Some(String::new());
+    room.viewers = Some(42);
+    let ex = Extraction {
+        schema_version: 1,
+        room,
+        streams: vec![],
+    };
+    let out = render_full(&ex, &plain(Lang::Zh));
+    assert!(out.contains("观众 42\n"), "{out:?}");
+    assert!(!out.contains("分区"), "{out:?}");
 }
 
 #[test]
@@ -468,6 +511,59 @@ fn color_precedence_flag_beats_env_beats_tty() {
     assert!(color_enabled(Auto, true, false));
     assert!(!color_enabled(Auto, true, true));
     assert!(!color_enabled(Auto, false, false));
+}
+
+#[test]
+fn omitted_color_flag_lets_env_decide_for_clap_and_output() {
+    use ColorWhen::*;
+    // Omitted flag -> None from the argv scan, so env vars decide (the BLOCKER path).
+    assert_eq!(scan_color_flag::<&str>(&[]), None);
+    assert_eq!(scan_color_flag(&["-F", "twitch:dakotaz"]), None);
+    let argv = ["-F", "twitch:dakotaz"];
+    let when = |argv: &[&str], no_color, force, zero| {
+        resolve_when(scan_color_flag(argv), no_color, force, zero)
+    };
+    // CLICOLOR_FORCE=1 in a pipe turns color on for both clap and output.
+    assert_eq!(when(&argv, false, true, false), Always);
+    assert!(color_enabled(Always, false, false));
+    // NO_COLOR beats CLICOLOR_FORCE when --color is omitted.
+    assert_eq!(when(&argv, true, true, false), Never);
+    assert!(!color_enabled(Never, false, false));
+    // CLICOLOR=0 wins over TTY, loses to CLICOLOR_FORCE.
+    assert_eq!(when(&argv, false, false, true), Never);
+    assert_eq!(when(&argv, false, true, true), Always);
+    // No env: auto follows the TTY.
+    assert_eq!(when(&argv, false, false, false), Auto);
+    assert!(color_enabled(Auto, true, false));
+    assert!(!color_enabled(Auto, false, false));
+    // Explicit --color beats env.
+    assert_eq!(
+        when(&["--color", "never", "--help"], false, true, false),
+        Never
+    );
+    assert_eq!(when(&["--color=always"], true, false, false), Always);
+    assert_eq!(when(&["--color=auto"], true, true, false), Auto);
+    // Last flag wins; clap rejects duplicates so the pre-parse agreement is moot there.
+    assert_eq!(
+        when(
+            &["--color", "never", "--color", "always"],
+            false,
+            false,
+            false
+        ),
+        Always
+    );
+    // `--` ends options: a later --color token is input.
+    assert_eq!(when(&["--", "--color=always"], false, false, false), Auto);
+    assert_eq!(
+        when(
+            &["--color", "never", "--", "--color=always"],
+            false,
+            true,
+            false
+        ),
+        Never
+    );
 }
 
 #[test]

@@ -1,5 +1,7 @@
 use clap::{builder::Styles, Parser, ValueEnum};
-use livesrc::render::{color_enabled, hyperlink_enabled, resolve_when, ColorWhen, Lang};
+use livesrc::render::{
+    color_enabled, hyperlink_enabled, resolve_when, scan_color_flag, ColorWhen, Lang,
+};
 use livesrc_core::transport::HttpTransport;
 use livesrc_core::{extract, Selection, Session};
 use std::io::{IsTerminal, Write};
@@ -58,8 +60,8 @@ struct Args {
     #[arg(long)]
     proxy: Option<String>,
     /// Color output: auto, always, never (overrides NO_COLOR/CLICOLOR; default auto)
-    #[arg(long, value_enum, default_value_t = ColorArg::Auto)]
-    color: ColorArg,
+    #[arg(long, value_enum)]
+    color: Option<ColorArg>,
     /// Verbose: request log on stderr (ticket 04)
     #[arg(short = 'v', long)]
     verbose: bool,
@@ -78,8 +80,14 @@ fn run() -> i32 {
     // Single color decision: flag > NO_COLOR > CLICOLOR_FORCE > CLICOLOR=0 > TTY.
     // Expand --color into anstream's global choice BEFORE clap parses, so clap
     // help/errors and every anstream stream honour the same result.
-    let pre_when = pre_parse_color();
-    set_global_color(pre_when);
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let when = resolve_when(
+        scan_color_flag(&argv),
+        env_non_empty("NO_COLOR"),
+        env_non_empty("CLICOLOR_FORCE"),
+        std::env::var_os("CLICOLOR").is_some_and(|v| v == "0"),
+    );
+    set_global_color(when);
     let args = match Args::try_parse() {
         Ok(a) => a,
         Err(e) => {
@@ -93,14 +101,7 @@ fn run() -> i32 {
             return code;
         }
     };
-    let _ = args.verbose;
-    set_global_color(ColorWhen::from(args.color));
-    let when = resolve_when(
-        Some(ColorWhen::from(args.color)),
-        env_non_empty("NO_COLOR"),
-        env_non_empty("CLICOLOR_FORCE"),
-        std::env::var_os("CLICOLOR").is_some_and(|v| v == "0"),
-    );
+    let _ = (args.verbose, args.color); // --color was already resolved into `when` before parsing
     let stdout_tty = std::io::stdout().is_terminal();
     let stderr_tty = std::io::stderr().is_terminal();
     let term_dumb = std::env::var("TERM").map(|v| v == "dumb").unwrap_or(false);
@@ -231,40 +232,6 @@ fn run() -> i32 {
             1
         }
     }
-}
-
-fn pre_parse_color() -> ColorWhen {
-    let mut flag: Option<ColorArg> = None;
-    let argv: Vec<String> = std::env::args().skip(1).collect();
-    let mut i = 0;
-    while i < argv.len() {
-        let a = &argv[i];
-        if let Some(v) = a.strip_prefix("--color=") {
-            flag = Some(match v {
-                "always" => ColorArg::Always,
-                "never" => ColorArg::Never,
-                _ => ColorArg::Auto,
-            });
-            break;
-        }
-        if a == "--color" {
-            if let Some(v) = argv.get(i + 1) {
-                flag = Some(match v.as_str() {
-                    "always" => ColorArg::Always,
-                    "never" => ColorArg::Never,
-                    _ => ColorArg::Auto,
-                });
-            }
-            break;
-        }
-        i += 1;
-    }
-    resolve_when(
-        flag.map(ColorWhen::from),
-        env_non_empty("NO_COLOR"),
-        env_non_empty("CLICOLOR_FORCE"),
-        std::env::var_os("CLICOLOR").is_some_and(|v| v == "0"),
-    )
 }
 
 fn env_non_empty(k: &str) -> bool {
