@@ -461,16 +461,13 @@ fn quality_name(key: &str, named: Option<&str>) -> String {
     }
 }
 
-// Fake-tier key: unique_id segment from _flv_ onward, else URL path.
+// Fake-tier key: unique_id segment from _flv_ onward, else full unique_id or URL path.
 fn unique_segment(url: &str) -> String {
     if let Some(q) = url.split('?').nth(1) {
         for pair in q.split('&') {
             if let Some(v) = pair.strip_prefix("unique_id=") {
                 if let Some(i) = v.find("_flv_") {
                     return v[i..].to_string();
-                }
-                if let Some(last) = v.rsplit("_flv").next() {
-                    return last.to_string();
                 }
                 return v.to_string();
             }
@@ -479,8 +476,40 @@ fn unique_segment(url: &str) -> String {
     url.split('?').next().unwrap_or(url).to_string()
 }
 
+fn strip_query_param(url: &str, key: &str, value: &str) -> String {
+    let Some((base, rest)) = url.split_once('?') else {
+        return url.to_string();
+    };
+    let (query, frag) = match rest.split_once('#') {
+        Some((q, f)) => (q, Some(f)),
+        None => (rest, None),
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|p| !p.is_empty())
+        .filter(|p| {
+            let (k, v) = p.split_once('=').unwrap_or((p, ""));
+            !(k == key && v == value)
+        })
+        .collect();
+    let mut out = base.to_string();
+    if !kept.is_empty() {
+        out.push('?');
+        out.push_str(&kept.join("&"));
+    }
+    if let Some(f) = frag {
+        out.push('#');
+        out.push_str(f);
+    }
+    out
+}
+
 fn strip_only_audio(u: &str) -> String {
-    u.replace("&only_audio=1", "").replace("?only_audio=1", "?")
+    strip_query_param(u, "only_audio", "1")
+}
+
+fn strip_reflow_tag(u: &str) -> String {
+    strip_query_param(u, "rtm_expr_tag", "reflow_room_info")
 }
 
 struct RoomInfo {
@@ -488,6 +517,7 @@ struct RoomInfo {
     sec_uid: Option<String>,
     web_rid_out: Option<String>,
     streams: Vec<Stream>,
+    wall: bool,
 }
 #[derive(Clone)]
 struct QEntry {
@@ -669,7 +699,7 @@ fn collect_streams(
     let mut seen_seg: HashSet<String> = HashSet::new();
     qualities.retain(|q| {
         let url = q.flv.as_deref().or(q.hls.as_deref()).unwrap_or("");
-        if url.is_empty() {
+        if url.is_empty() || q.key.eq_ignore_ascii_case("ao") || q.rank < 0 {
             return true;
         }
         let seg = unique_segment(url);
@@ -686,7 +716,7 @@ fn collect_streams(
         if url.is_empty() {
             return;
         }
-        let url = url.replace("&rtm_expr_tag=reflow_room_info", "");
+        let url = strip_reflow_tag(url);
         let url = https_url(&url);
         if !seen_urls.insert(url.clone()) {
             return;
@@ -867,6 +897,7 @@ fn parse_room(
         sec_uid,
         web_rid_out,
         streams,
+        wall: false,
     })
 }
 
@@ -1047,13 +1078,18 @@ impl Douyin {
                     .filter(|s| !s.is_empty())
                     .map(|s| s.to_string());
                 if let Some(s) = sec {
-                    let mut ri_room = RoomInfo {
+                    let streamer = data
+                        .pointer("/user/nickname")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    return Ok(Some(RoomInfo {
                         room: Room {
                             platform: "douyin".into(),
                             room_id: web_rid.to_string(),
                             web_url: format!("https://live.douyin.com/{}", web_rid),
                             title: String::new(),
-                            streamer: String::new(),
+                            streamer,
                             live_status: LiveStatus::Offline,
                             viewers: None,
                             category: None,
@@ -1062,14 +1098,40 @@ impl Douyin {
                         sec_uid: Some(s),
                         web_rid_out: None,
                         streams: Vec::new(),
-                    };
-                    let _ = &mut ri_room;
-                    return Ok(Some(ri_room));
+                        wall: true,
+                    }));
                 }
                 return Ok(None);
             }
             if prompts == LIVE_ENDED_PROMPT {
-                return Ok(None);
+                let user = data.get("user");
+                let streamer = user
+                    .and_then(|u| u.get("nickname"))
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let sec_uid = user
+                    .and_then(|u| u.get("sec_uid"))
+                    .and_then(|x| x.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string());
+                return Ok(Some(RoomInfo {
+                    room: Room {
+                        platform: "douyin".into(),
+                        room_id: web_rid.to_string(),
+                        web_url: format!("https://live.douyin.com/{}", web_rid),
+                        title: String::new(),
+                        streamer,
+                        live_status: LiveStatus::Offline,
+                        viewers: None,
+                        category: None,
+                        cover: None,
+                    },
+                    sec_uid,
+                    web_rid_out: None,
+                    streams: Vec::new(),
+                    wall: false,
+                }));
             }
             if prompts.contains("忙") || prompts.contains("繁忙") || prompts.contains("稍后重试")
             {
@@ -1112,7 +1174,7 @@ impl Douyin {
             _ => return Ok(None),
         };
         let params: Vec<(String, String)> = vec![
-            ("room_id".into(), rid),
+            ("room_id".into(), rid.clone()),
             ("sec_user_id".into(), sec),
             ("type_id".into(), "0".into()),
             ("live_id".into(), "1".into()),
@@ -1151,13 +1213,24 @@ impl Douyin {
             return Ok(None);
         };
         let headers_map = stream_headers("", web_rid);
-        let mut ri = parse_room(&room_value, None, web_rid, &headers_map)?;
-        if let Some(wr) = ri.web_rid_out.clone() {
-            if !wr.is_empty() {
-                ri.room.room_id = wr.clone();
-                ri.room.web_url = format!("https://live.douyin.com/{}", wr);
-            }
-        }
+        let fallback = if web_rid.is_empty() {
+            room_value
+                .get("id_str")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .or(if rid == "2" { None } else { Some(rid.as_str()) })
+                .unwrap_or("")
+        } else {
+            web_rid
+        };
+        let mut ri = parse_room(&room_value, None, fallback, &headers_map)?;
+        let shown_id = if ri.web_rid_out.as_deref().is_some_and(|w| !w.is_empty()) {
+            ri.web_rid_out.clone().unwrap_or_default()
+        } else {
+            fallback.to_string()
+        };
+        ri.room.room_id = shown_id.clone();
+        ri.room.web_url = format!("https://live.douyin.com/{}", shown_id);
         // Carry the browser cookie on reflow streams when present.
         for st in &mut ri.streams {
             if !st.headers.contains_key("Cookie") {
@@ -1280,10 +1353,7 @@ impl Platform for Douyin {
             .as_ref()
             .map(|i| i.room.live_status == LiveStatus::Live && i.streams.is_empty())
             .unwrap_or(false);
-        let enter_is_wall = info
-            .as_ref()
-            .map(|i| i.streams.is_empty() && i.sec_uid.is_some() && i.room.title.is_empty())
-            .unwrap_or(false);
+        let enter_is_wall = info.as_ref().map(|i| i.wall).unwrap_or(false);
         // Reflow only when enter gave no room (Ok(None)/wall) or a live room
         // without streams. Never reflow a web_rid after an enter error, and
         // never reflow a bare web_rid (reflow keys on sec_uid/room_id).

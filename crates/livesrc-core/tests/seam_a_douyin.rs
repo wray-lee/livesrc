@@ -176,3 +176,104 @@ async fn douyin_host_lookalike_is_unsupported() {
     .unwrap_err();
     assert_eq!(err.category(), Category::UnsupportedInput, "err: {:?}", err);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_ended_prompt_is_offline_with_user_metadata() {
+    let s = replay("ended");
+    let out = extract(&s, "https://live.douyin.com/123456789012", Selection::All)
+        .await
+        .unwrap();
+    assert_eq!(out.room.platform, "douyin");
+    assert_eq!(out.room.room_id, "123456789012");
+    assert_eq!(out.room.web_url, "https://live.douyin.com/123456789012");
+    assert_eq!(out.room.live_status, LiveStatus::Offline);
+    assert!(out.streams.is_empty());
+    assert_eq!(out.room.streamer, "已下播主播");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_fake_origin_sharing_hd_segment_is_dropped() {
+    let s = replay("fake_origin");
+    let out = extract(&s, "https://live.douyin.com/123371129087", Selection::All)
+        .await
+        .unwrap();
+    let names: Vec<&str> = out
+        .streams
+        .iter()
+        .map(|st| st.quality.name.as_str())
+        .collect();
+    assert!(!names.contains(&"蓝光"), "fake origin kept: {:?}", names);
+    assert!(names.contains(&"超清"), "hd tier dropped: {:?}", names);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_audio_only_does_not_collide_with_video_tier_segment() {
+    let s = replay("audio_tier_uid");
+    let out = extract(&s, "https://live.douyin.com/1000000001", Selection::All)
+        .await
+        .unwrap();
+    let names: Vec<&str> = out
+        .streams
+        .iter()
+        .map(|st| st.quality.name.as_str())
+        .collect();
+    assert!(names.contains(&"超清"), "video tier dropped: {:?}", names);
+    let audio = out
+        .streams
+        .iter()
+        .find(|st| st.quality.name == "纯音频")
+        .expect("audio-only stream missing");
+    assert!(!audio.url.contains("only_audio=1"), "url: {}", audio.url);
+    assert!(
+        !audio.url.contains("?&"),
+        "bare delimiter left: {}",
+        audio.url
+    );
+    assert!(audio.url.contains("?unique_id="), "url: {}", audio.url);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_reflow_first_param_rtm_expr_tag_is_stripped() {
+    let s = replay("reflow_first_param");
+    let out = extract(&s, "douyin:7719885916474542899", Selection::All)
+        .await
+        .unwrap();
+    assert!(out.room.live_status == LiveStatus::Live);
+    assert!(!out.streams.is_empty());
+    for st in &out.streams {
+        assert!(
+            !st.url.contains("rtm_expr_tag"),
+            "rtm_expr_tag left in {}",
+            st.url
+        );
+        assert!(!st.url.contains("?&"), "bare delimiter left: {}", st.url);
+        assert!(!st.url.contains("&&"), "double ampersand left: {}", st.url);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn douyin_reflow_without_owner_web_rid_keeps_room_identity() {
+    let s = replay("reflow_no_web_rid");
+    let out = extract(&s, "douyin:7719885916474542899", Selection::All)
+        .await
+        .unwrap();
+    assert_eq!(out.room.room_id, "7719885916474542899");
+    assert_eq!(
+        out.room.web_url,
+        "https://live.douyin.com/7719885916474542899"
+    );
+
+    let s2 = replay("reflow_no_web_rid");
+    let out2 = extract(
+        &s2,
+        "https://www.douyin.com/user/MS4wLjABAAAA9pUY-icB9iKizowhE9xXmUpowiNsYihGYFHuVz_DS4g",
+        Selection::All,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out2.room.room_id, "7719885916474542899");
+    assert_eq!(
+        out2.room.web_url,
+        "https://live.douyin.com/7719885916474542899"
+    );
+}
