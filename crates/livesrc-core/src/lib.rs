@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod hls;
+mod kuaishou;
 pub mod model;
 mod platform;
 pub mod session;
@@ -78,7 +79,8 @@ pub async fn extract(
         ));
     }
     // Single registry: add a platform = new module + one line here.
-    let platforms: Vec<Arc<dyn platform::Platform>> = vec![Arc::new(twitch::Twitch)];
+    let platforms: Vec<Arc<dyn platform::Platform>> =
+        vec![Arc::new(kuaishou::Kuaishou), Arc::new(twitch::Twitch)];
     let supported = platforms
         .iter()
         .map(|p| p.id())
@@ -110,6 +112,12 @@ pub async fn extract(
     // for replay the fixture URL already points at the final host.
     for p in &platforms {
         if let Some(login) = p.match_url(&url) {
+            // Short-link sentinel: platform fetches the real URL and follows the redirect.
+            let login = if login.is_empty() {
+                format!("short|{}", url)
+            } else {
+                login
+            };
             return p.extract(session, &login, &selection).await;
         }
     }

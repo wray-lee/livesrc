@@ -1,0 +1,10 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://live.kuaishou.com/u/thisroomdoesnotexist99999xyz",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "<!DOCTYPE html><html><head><title>kuaishou</title></head><body><script>window.__INITIAL_STATE__={\"liveroom\":{\"activeIndex\":0,\"websocketUrls\":[],\"token\":\"\",\"noticeList\":[],\"playList\":[{\"liveStream\":{},\"author\":{},\"gameInfo\":{},\"isLiving\":false,\"errorType\":{\"type\":22,\"title\":\"错误代码22\",\"content\":\"浏览其他内容\",\"url\":\"\\u002F\"}}],\"loading\":false,\"$isServerPretch\":true}};(function(){var s;</script></body></html>"
+ }
+]

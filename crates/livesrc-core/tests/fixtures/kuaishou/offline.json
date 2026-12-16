@@ -1,0 +1,10 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://live.kuaishou.com/u/yall1102",
+  "body_contains": null,
+  "status": 200,
+  "headers": [],
+  "body": "<!DOCTYPE html><html><head><title>kuaishou</title></head><body><script>window.__INITIAL_STATE__={\"liveroom\":{\"activeIndex\":0,\"websocketUrls\":[],\"token\":\"\",\"noticeList\":[],\"playList\":[{\"liveStream\":{\"playUrls\":{\"h264\":{},\"hevc\":{}},\"url\":\"https:\\u002F\\u002Fm.gifshow.com\\u002Ffw\\u002Flive\\u002Fundefined\",\"location\":null,\"type\":\"live\",\"liveGuess\":false,\"expTag\":\"\"},\"author\":{\"id\":\"yall1102\",\"name\":\"王者荣耀鸭梨（世一香）\",\"description\":\"巅峰赛定榜全国第一  \\n全网最高战力孙尚香24975  国服发育路117段\\n全英雄上⭐巅峰包标v：ymm78008\\n跟🚗\\u002F陪🥣：wcai929\\n侠霸\\u002F💼：xbcy1223（备注来意）\",\"avatar\":\"https:\\u002F\\u002Fp22.a.yximgs.com\\u002Fuhead\\u002FAB\\u002F2023\\u002F01\\u002F31\\u002F15\\u002FBMjAyMzAxMzExNTIxMDVfMjE0MTkyMjYwMV8yX2hkODM0XzczMQ==_s.jpg\",\"sex\":\"M\",\"living\":false,\"followStatus\":\"UN_FOLLOWED\",\"constellation\":\"\",\"cityName\":\"\",\"originUserId\":2141922601,\"privacy\":false,\"isNew\":false,\"timestamp\":1797426503333,\"verifiedStatus\":{\"verified\":false,\"description\":\"\",\"type\":0,\"new\":false,\"iconUrl\":\"\"},\"bannedStatus\":{\"banned\":false,\"socialBanned\":false,\"isolate\":false,\"defriend\":false},\"counts\":{\"fan\":\"327.5w\",\"follow\":\"40\"}},\"gameInfo\":{},\"isLiving\":false,\"authToken\":undefined,\"config\":{\"canSendGift\":false,\"needLoginToWatchHD\":false,\"isWorldCup\":false},\"websocketInfo\":{},\"status\":{\"forbiddenState\":671}}],\"loading\":false,\"$isServerPretch\":true}};(function(){var s;</script></body></html>"
+ }
+]
