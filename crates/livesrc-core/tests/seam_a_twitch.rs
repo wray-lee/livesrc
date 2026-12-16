@@ -1,6 +1,6 @@
 use livesrc_core::session::{FixedClock, FixedRng, Session};
 use livesrc_core::transport::{ReplayEntry, ReplayTransport};
-use livesrc_core::{extract, Filter, Format, LiveStatus, Selection};
+use livesrc_core::{extract, Filter, Format, LiveStatus, Quality, Selection, Stream};
 use std::sync::Arc;
 
 fn replay(name: &str) -> Arc<Session> {
@@ -211,6 +211,47 @@ async fn player_host_matched_by_parsed_host_not_substring() {
         "err: {:?}",
         err
     );
+}
+
+fn literal_stream(name: &str, rank: i64, format: Format) -> Stream {
+    Stream {
+        quality: Quality {
+            name: name.into(),
+            rank,
+            bitrate_bps: None,
+            codec: None,
+        },
+        line: "default".into(),
+        format,
+        url: format!("https://example.com/{name}"),
+        headers: Default::default(),
+    }
+}
+
+// Public Filter seam: format (and line) must narrow candidates before the
+// quality pick, or --format flv fails when the top quality has no FLV.
+#[test]
+fn filter_format_applies_before_quality_pick() {
+    let streams = vec![
+        literal_stream("1080p", 100, Format::Hls),
+        literal_stream("720p", 50, Format::Flv),
+    ];
+    let out = Filter {
+        quality: None,
+        line: None,
+        format: Some(Format::Flv),
+    }
+    .apply_filter(streams);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].quality.name, "720p");
+    assert_eq!(out[0].format, Format::Flv);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn shorthand_twitch_room_is_lowercased_by_twitch() {
+    let s = replay("live");
+    let out = extract(&s, "twitch:DakotaZ", Selection::All).await.unwrap();
+    assert_eq!(out.room.room_id, "dakotaz");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

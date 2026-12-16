@@ -91,9 +91,9 @@ pub async fn extract(
             let want = plat.trim().to_ascii_lowercase();
             for p in &platforms {
                 if p.id() == want {
-                    return p
-                        .extract(session, &rest.to_ascii_lowercase(), &selection)
-                        .await;
+                    // room part passes through unchanged (ids are case-sensitive on
+                    // several platforms); each platform normalises its own ids.
+                    return p.extract(session, rest, &selection).await;
                 }
             }
             return Err(Error::UnsupportedInput(format!(

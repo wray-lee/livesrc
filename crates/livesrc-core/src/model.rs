@@ -84,19 +84,30 @@ impl Filter {
     }
 
     /// Keep the first stream matching all set fields (0 or 1 stream out).
+    /// Line/format narrow the set first, then quality is picked among the rest,
+    /// so e.g. --format flv still succeeds when the top quality lacks FLV.
     pub fn apply_filter(&self, streams: Vec<Stream>) -> Vec<Stream> {
+        let streams: Vec<Stream> = streams
+            .into_iter()
+            .filter(|s| {
+                self.line.as_deref().is_none_or(|l| s.line == l)
+                    && self.format.is_none_or(|f| s.format == f)
+            })
+            .collect();
+        if streams.is_empty() {
+            return Vec::new();
+        }
         let qualities: Vec<Quality> = streams.iter().map(|s| s.quality.clone()).collect();
         let target = self.pick_quality(&qualities).map(|q| q.name.clone());
-        // filter quality set but absent -> no match
+        // filter quality set but absent from the narrowed set -> no match
         if self.quality.is_some() && target.is_none() {
             return Vec::new();
         }
-        let found = streams.into_iter().find(|s| {
-            target.as_deref().is_none_or(|n| s.quality.name == n)
-                && self.line.as_deref().is_none_or(|l| s.line == l)
-                && self.format.is_none_or(|f| s.format == f)
-        });
-        found.into_iter().collect()
+        streams
+            .into_iter()
+            .find(|s| target.as_deref().is_none_or(|n| s.quality.name == n))
+            .into_iter()
+            .collect()
     }
 }
 

@@ -162,8 +162,7 @@ impl Platform for Twitch {
         let meta: serde_json::Value = serde_json::from_str(&resp.body).map_err(|e| {
             Error::platform_changed("twitch metadata", format!("invalid JSON: {}", e))
         })?;
-        let (streamer, title, live, category, cover) = parse_metadata(&meta, &login)?;
-        let _ = &cover;
+        let (streamer, title, live, category) = parse_metadata(&meta, &login)?;
 
         let room = Room {
             platform: "twitch".into(),
@@ -322,9 +321,9 @@ fn check_status(status: u16, body: &str, step: &'static str) -> Result<(), Error
     }
 }
 
-/// Returns (streamer, title, live_status, category, cover).
+/// Returns (streamer, title, live_status, category).
 /// user == null => RoomNotFound. stream == null => Offline (title from broadcastSettings/lastBroadcast).
-type Metadata = (String, String, LiveStatus, Option<String>, Option<String>);
+type Metadata = (String, String, LiveStatus, Option<String>);
 fn parse_metadata(meta: &serde_json::Value, login: &str) -> Result<Metadata, Error> {
     let arr = meta.as_array().ok_or_else(|| {
         Error::platform_changed("twitch metadata", "response is not a JSON array")
@@ -389,11 +388,7 @@ fn parse_metadata(meta: &serde_json::Value, login: &str) -> Result<Metadata, Err
                 .and_then(|v| v.as_str())
         })
         .map(|s| s.to_string());
-    let cover = user
-        .get("profileImageURL")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
-    Ok((streamer, title, live, category, cover))
+    Ok((streamer, title, live, category))
 }
 
 fn parse_token(tok: &serde_json::Value) -> Result<(String, String), Error> {
