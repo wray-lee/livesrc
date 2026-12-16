@@ -14,4 +14,5 @@ thiserror = "2"
 async-trait = "0.1"
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "cookies", "json"] }
+md-5 = "0.11"
 clap = { version = "4", features = ["derive", "color", "wrap_help"] }
