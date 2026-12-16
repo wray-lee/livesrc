@@ -1,0 +1,30 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://api.bilibili.com/x/frontend/finger/spi",
+  "body_contains": null,
+  "status": 200,
+  "body": "{\"code\": 0, \"data\": {\"b_3\": \"42C34156-B6D0-0112-8E3B-68B29D0D15E049563infoc\", \"b_4\": \"4B57FB2C-5AE8-A3E5-F48D-205444C0A4F149563-026121620-5tATsYw13MDece3B4xULQg==\"}, \"message\": \"ok\"}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://api.live.bilibili.com/room/v1/Room/get_info",
+  "body_contains": null,
+  "status": 200,
+  "body": "{\"code\": 0, \"msg\": \"ok\", \"message\": \"ok\", \"data\": {\"uid\": 5055, \"room_id\": 263605, \"short_id\": 196, \"attention\": 1561823, \"online\": 0, \"is_portrait\": false, \"description\": \"舰长审核1041080943，欢迎各位加入。\\n对被禁言有疑问的朋友，可到直播误封解封333616358进行申诉。\\n上舰请勿使用IOS系统，感谢大家的支持~\", \"live_status\": 0, \"area_id\": 293, \"parent_area_id\": 3, \"parent_area_name\": \"手游\", \"old_area_id\": 12, \"background\": \"\", \"title\": \"【战双帕弥什】——孑念空行剧情\", \"user_cover\": \"https://i0.hdslb.com/bfs/live/new_room_cover/50e699121cfff8db5066dac4545049e3f8097bf8.jpg\", \"keyframe\": \"\", \"is_strict_room\": false, \"live_time\": \"0000-00-00 00:00:00\", \"tags\": \"歌手,唱见,小缘,196\", \"is_anchor\": 0, \"room_silent_type\": \"\", \"room_silent_level\": 0, \"room_silent_second\": 0, \"area_name\": \"战双帕弥什\", \"pendants\": \"\", \"area_pendants\": \"\", \"hot_words\": [\"2333333\", \"喂，妖妖零吗\", \"红红火火恍恍惚惚\", \"FFFFFFFFFF\", \"Yooooooo\", \"啪啪啪啪啪\", \"666666666\", \"老司机带带我\", \"你为什么这么熟练啊\", \"gg\", \"prprpr\", \"向大佬低头\", \"请大家注意弹幕礼仪哦！\", \"还有这种操作！\", \"囍\", \"打call\", \"你气不气？\", \"队友呢？\"], \"hot_words_status\": 0, \"verify\": \"\", \"new_pendants\": {\"frame\": {\"name\": \"\", \"value\": \"\", \"position\": 0, \"desc\": \"\", \"area\": 0, \"area_old\": 0, \"bg_color\": \"\", \"bg_pic\": \"\", \"use_old_area\": false}, \"badge\": {\"name\": \"v_person\", \"position\": 3, \"value\": \"\", \"desc\": \"bilibili 2018百大UP主、 知名唱见、直播高能主播\"}, \"mobile_frame\": {\"name\": \"\", \"value\": \"\", \"position\": 0, \"desc\": \"\", \"area\": 0, \"area_old\": 0, \"bg_color\": \"\", \"bg_pic\": \"\", \"use_old_area\": false}, \"mobile_badge\": null}, \"up_session\": \"\", \"pk_status\": 0, \"pk_id\": 0, \"battle_id\": 0, \"allow_change_area_time\": 0, \"allow_upload_cover_time\": 0, \"studio_info\": {\"status\": 0, \"master_list\": []}}}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://api.bilibili.com/x/web-interface/nav",
+  "body_contains": null,
+  "status": 200,
+  "body": "{\"code\": -101, \"message\": \"账号未登录\", \"ttl\": 1, \"data\": {\"isLogin\": false, \"wbi_img\": {\"img_url\": \"https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png\", \"sub_url\": \"https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png\"}, \"ip_region\": \"JP\"}}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://api.live.bilibili.com/live_user/v1/Master/info",
+  "body_contains": null,
+  "status": 200,
+  "body": "{\"code\": 0, \"message\": \"ok\", \"data\": {\"info\": {\"uname\": \"offline-streamer\"}}}"
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "method": "GET",
+  "url_prefix": "https://api.bilibili.com/x/frontend/finger/spi",
+  "body_contains": null,
+  "status": 200,
+  "body": "{\"code\": 0, \"data\": {\"b_3\": \"42C34156-B6D0-0112-8E3B-68B29D0D15E049563infoc\", \"b_4\": \"4B57FB2C-5AE8-A3E5-F48D-205444C0A4F149563-026121620-5tATsYw13MDece3B4xULQg==\"}, \"message\": \"ok\"}"
+ },
+ {
+  "method": "GET",
+  "url_prefix": "https://api.live.bilibili.com/room/v1/Room/get_info",
+  "body_contains": null,
+  "status": 200,
+  "body": "{\"code\": 1, \"msg\": \"未找到该房间\", \"message\": \"未找到该房间\", \"data\": []}"
+ }
+]
