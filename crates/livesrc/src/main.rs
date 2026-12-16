@@ -97,8 +97,9 @@ fn run() -> Result<i32, i32> {
                         Err(3)
                     }
                     Err(livesrc::render::RenderError::NoStreams) => {
+                        // Live but no streams (e.g. CDN switch): distinct from offline.
                         eprintln!(
-                            "error: no playable streams for {} {}",
+                            "error: room is live but has no stream yet ({} {})",
                             extraction.room.platform, extraction.room.room_id
                         );
                         Err(1)

@@ -18,7 +18,8 @@ pub struct Kuaishou;
 
 impl Kuaishou {
     /// (host, path) routing: live.kuaishou.com/u/<id>, *.chenzhongtech.com/fw/live/<id>, v.kuaishou.com short link.
-    /// Short links return Some("") sentinel: room id is only known after following the redirect.
+    /// Short links return Some(""): the room id is only known after following the redirect,
+    /// so the dispatcher passes the full URL through as the identifier.
     pub fn login_from_url(url: &str) -> Option<String> {
         let u = url.trim();
         let after = u.split_once("://").map(|x| x.1).unwrap_or(u);
@@ -75,14 +76,14 @@ impl Platform for Kuaishou {
         room_id: &str,
         selection: &Selection,
     ) -> Result<Extraction, Error> {
-        // Empty room_id = v.kuaishou.com short-link sentinel from match_url; the full
-        // short URL is packed as "short|<url>". The page request follows the redirect and
-        // the room is derived from final_url, falling back to author.id in the page.
-        let (lookup_id, page_url) = if let Some(short) = room_id.strip_prefix("short|") {
-            ("", short.to_string())
-        } else {
-            (room_id, format!("https://live.kuaishou.com/u/{}", room_id))
-        };
+        // A URL here is a v.kuaishou.com short link passed through unchanged: fetch it,
+        // follow the redirect, derive the room from final_url (falling back to author.id).
+        let (lookup_id, page_url) =
+            if room_id.starts_with("http://") || room_id.starts_with("https://") {
+                ("", room_id.to_string())
+            } else {
+                (room_id, format!("https://live.kuaishou.com/u/{}", room_id))
+            };
         let mut headers = vec![
             ("User-Agent".to_string(), USER_AGENT.to_string()),
             ("Referer".to_string(), REFERER.to_string()),

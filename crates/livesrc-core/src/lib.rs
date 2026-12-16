@@ -112,12 +112,9 @@ pub async fn extract(
     // for replay the fixture URL already points at the final host.
     for p in &platforms {
         if let Some(login) = p.match_url(&url) {
-            // Short-link sentinel: platform fetches the real URL and follows the redirect.
-            let login = if login.is_empty() {
-                format!("short|{}", url)
-            } else {
-                login
-            };
+            // Short link (empty identifier): hand the URL through unchanged so the
+            // platform can fetch it, follow the redirect and normalise from final_url.
+            let login = if login.is_empty() { url.clone() } else { login };
             return p.extract(session, &login, &selection).await;
         }
     }

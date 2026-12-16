@@ -117,3 +117,33 @@ fn rerun_is_not_live_in_render_and_exit_code() {
     );
     assert_eq!(livesrc::exit_code_for(&ex), 3);
 }
+
+// Ticket 09: live room whose playUrls is empty (CDN-switch window) must not be
+// treated as offline; render_default reports NoStreams (not Offline) and exit code
+// stays 0 for JSON (status live), 1 for default mode (no URL can be printed).
+#[test]
+fn live_with_empty_streams_is_no_streams_not_offline() {
+    let ex = Extraction {
+        schema_version: 1,
+        room: Room {
+            platform: "kuaishou".into(),
+            room_id: "PJ104000".into(),
+            web_url: "https://live.kuaishou.com/u/PJ104000".into(),
+            title: "\u{7a7f}\u{8d8a}\u{706b}\u{7ebf}".into(),
+            streamer: "\u{706b}\u{7ebf}\u{76ae}\u{76ae}\u{9171}~".into(),
+            live_status: LiveStatus::Live,
+            viewers: None,
+            category: Some("\u{7a7f}\u{8d8a}\u{706b}\u{7ebf}".into()),
+            cover: None,
+        },
+        streams: vec![],
+    };
+    assert_eq!(
+        livesrc::render::render_default(&ex).unwrap_err(),
+        livesrc::render::RenderError::NoStreams
+    );
+    let v: serde_json::Value =
+        serde_json::from_str(&livesrc::render::render_json(&ex).unwrap()).unwrap();
+    assert_eq!(v["room"]["live_status"], "live");
+    assert_eq!(v["streams"].as_array().unwrap().len(), 0);
+}
