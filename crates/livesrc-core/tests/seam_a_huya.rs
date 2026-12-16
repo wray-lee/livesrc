@@ -151,3 +151,36 @@ async fn huya_video_url_is_unsupported() {
         .unwrap_err();
     assert_eq!(err.category(), Category::UnsupportedInput, "err: {err:?}");
 }
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn huya_no2k_fixture_best_is_source_tier() {
+    let s = replay("live_no2k");
+    let out = extract(
+        &s,
+        "https://www.huya.com/660000",
+        Selection::One(Filter {
+            quality: None,
+            line: None,
+            format: Some(Format::Flv),
+        }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.streams.len(), 1);
+    assert_eq!(out.streams[0].quality.name, "蓝光10M");
+    assert!(
+        !out.streams[0].url.contains("ratio="),
+        "url: {}",
+        out.streams[0].url
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn huya_title_with_quot_entity_still_parses() {
+    let s = replay("title_quot");
+    let out = extract(&s, "https://www.huya.com/660000", Selection::All)
+        .await
+        .unwrap();
+    assert_eq!(out.room.room_id, "660000");
+    assert_eq!(out.room.live_status, LiveStatus::Live);
+    assert!(!out.streams.is_empty());
+}
