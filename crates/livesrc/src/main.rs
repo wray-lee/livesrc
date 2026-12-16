@@ -1,4 +1,6 @@
-use clap::{builder::Styles, Parser, ValueEnum};
+use clap::{
+    builder::Styles, ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser, ValueEnum,
+};
 use livesrc::render::{
     color_enabled, hyperlink_enabled, resolve_when, scan_color_flag, ColorWhen, Lang,
 };
@@ -61,8 +63,10 @@ fn styles() -> Styles {
         .placeholder(anstyle::Style::new().dimmed())
 }
 
+// Help text is set at runtime from Lang (see localized_command); the doc
+// comments below are the English fallback strings.
 #[derive(Parser, Debug)]
-#[command(name = "livesrc", version, about = "Print playable live stream URLs", styles = styles())]
+#[command(name = "livesrc", version, disable_help_flag = true, disable_version_flag = true, styles = styles())]
 struct Args {
     /// Live-room URL, share text, or platform:room (e.g. twitch:dakotaz)
     input: String,
@@ -93,6 +97,124 @@ struct Args {
     /// Container format to pick: flv or hls
     #[arg(long = "format", value_enum, ignore_case = true)]
     format: Option<FormatArg>,
+    /// Print help
+    #[arg(short = 'h', long = "help", action = ArgAction::Help)]
+    help: Option<bool>,
+    /// Print version
+    #[arg(short = 'V', long = "version", action = ArgAction::Version)]
+    version: Option<bool>,
+}
+
+fn set_help(mut cmd: clap::Command, id: &str, help: &'static str) -> clap::Command {
+    cmd = cmd.mut_arg(id, |a| a.help(help));
+    cmd
+}
+
+/// Localize the derive command for --help: about, per-arg help and the
+/// Usage/Arguments/Options headings. The headings go through a custom
+/// help_template because clap hardcodes them; {positionals}/{options} print
+/// no titles, so the template carries the localized words itself. The blank
+/// line before the examples block lives in rendered_clap_error.
+fn localized_command(lang: Lang) -> clap::Command {
+    let cmd = Args::command();
+    let (about, usage, args_h, opts_h, helps): (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        [(&str, &'static str); 12],
+    ) = match lang {
+        Lang::En => (
+            "Print playable live stream URLs",
+            "Usage",
+            "Arguments",
+            "Options",
+            [
+                (
+                    "input",
+                    "Live-room URL, share text, or platform:room (e.g. twitch:dakotaz)",
+                ),
+                (
+                    "full",
+                    "Show all qualities/lines/formats grouped by quality (-F)",
+                ),
+                ("json", "Output the full structured result as JSON"),
+                (
+                    "proxy",
+                    "Proxy URL (overrides config and HTTPS_PROXY / ALL_PROXY)",
+                ),
+                (
+                    "color",
+                    "Color output: auto, always, never (overrides NO_COLOR/CLICOLOR; default auto)",
+                ),
+                (
+                    "verbose",
+                    "Verbose: request log on stderr (credentials redacted)",
+                ),
+                (
+                    "cookies",
+                    "Netscape cookie file (yt-dlp format); cookies go only to matching domains",
+                ),
+                (
+                    "quality",
+                    "Quality to pick: best, worst, exact name, or resolution number (e.g. 720)",
+                ),
+                ("line", "Line (CDN) to pick, by platform name"),
+                ("format", "Container format to pick: flv or hls"),
+                ("help", "Print help"),
+                ("version", "Print version"),
+            ],
+        ),
+        Lang::Zh => (
+            "打印可播放的直播流地址",
+            "用法",
+            "参数",
+            "选项",
+            [
+                (
+                    "input",
+                    "直播间 URL, 分享文本或 platform:room (如 twitch:dakotaz)",
+                ),
+                ("full", "按清晰度分组显示全部清晰度/线路/格式 (-F)"),
+                ("json", "输出完整结构化结果为 JSON"),
+                ("proxy", "代理地址 (覆盖配置文件和 HTTPS_PROXY / ALL_PROXY)"),
+                (
+                    "color",
+                    "颜色输出: auto, always, never (覆盖 NO_COLOR/CLICOLOR; 默认 auto)",
+                ),
+                ("verbose", "详细模式: 请求日志输出到 stderr (凭据已脱敏)"),
+                (
+                    "cookies",
+                    "Netscape cookie 文件 (yt-dlp 格式); cookie 只发往匹配的域名",
+                ),
+                (
+                    "quality",
+                    "要选的清晰度: best, worst, 精确名称或分辨率数字 (如 720)",
+                ),
+                ("line", "按平台名称指定的线路 (CDN)"),
+                ("format", "封装格式: flv 或 hls"),
+                ("help", "打印帮助"),
+                ("version", "打印版本"),
+            ],
+        ),
+    };
+    let mut cmd = cmd.about(about);
+    for (id, help) in helps {
+        cmd = set_help(cmd, id, help);
+    }
+    // Headings via template: clap hardcodes "Usage" in {usage-heading},
+    // and {positionals}/{options} print no titles, so carry the words here.
+    let template = format!(
+        "{{before-help}}{{about-with-newline}}\n{usage}: {{usage}}\n\n{args_h}:\n{{positionals}}\n{opts_h}:\n{{options}}{{after-help}}"
+    );
+    cmd.help_template(template)
+}
+
+fn parse_args(lang: Lang) -> Result<Args, clap::Error> {
+    // Mirrors Parser::try_parse_from but parses with the localized command.
+    let mut matches: ArgMatches =
+        localized_command(lang).try_get_matches_from(std::env::args_os())?;
+    Args::from_arg_matches_mut(&mut matches)
 }
 
 fn main() -> ExitCode {
@@ -124,7 +246,7 @@ fn run() -> i32 {
         resolved
     };
     set_global_color(when);
-    let args = match Args::try_parse() {
+    let args = match parse_args(lang) {
         Ok(a) => a,
         Err(e) => {
             let code = e.exit_code();
@@ -162,12 +284,13 @@ fn run() -> i32 {
                 }
             }
             Err(e) => {
-                let _ = writeln!(
-                    anstream::stderr(),
-                    "error: cannot read --cookies {}: {}",
-                    path.display(),
-                    e
+                let text = livesrc::render::render_cookies_error(
+                    &path.display().to_string(),
+                    &e.to_string(),
+                    lang,
+                    color_stderr,
                 );
+                let _ = write!(anstream::stderr(), "{}", text);
                 return 1;
             }
         }
@@ -181,7 +304,9 @@ fn run() -> i32 {
         match reqwest::Proxy::all(p.as_str()) {
             Ok(px) => builder = builder.proxy(px),
             Err(e) => {
-                let _ = writeln!(anstream::stderr(), "error: invalid --proxy '{}': {}", p, e);
+                let text =
+                    livesrc::render::render_proxy_error(p, &e.to_string(), lang, color_stderr);
+                let _ = write!(anstream::stderr(), "{}", text);
                 return 1;
             }
         }
@@ -189,11 +314,9 @@ fn run() -> i32 {
     let client = match builder.build() {
         Ok(c) => c,
         Err(e) => {
-            let _ = writeln!(
-                anstream::stderr(),
-                "error: failed to build HTTP client: {}",
-                e
-            );
+            let text =
+                livesrc::render::render_client_build_error(&e.to_string(), lang, color_stderr);
+            let _ = write!(anstream::stderr(), "{}", text);
             return 1;
         }
     };
@@ -227,7 +350,8 @@ fn run() -> i32 {
     {
         Ok(rt) => rt,
         Err(e) => {
-            let _ = writeln!(anstream::stderr(), "error: failed to start runtime: {}", e);
+            let text = livesrc::render::render_runtime_error(&e.to_string(), lang, color_stderr);
+            let _ = write!(anstream::stderr(), "{}", text);
             return 1;
         }
     };
@@ -290,12 +414,12 @@ fn run() -> i32 {
                         3
                     }
                     Err(livesrc::render::RenderError::NoStreams) => {
-                        let _ = writeln!(
-                            anstream::stderr(),
-                            "error: room is live but has no stream yet ({} {})",
-                            extraction.room.platform,
-                            extraction.room.room_id
+                        let text = livesrc::render::render_no_streams_error(
+                            &extraction,
+                            lang,
+                            color_stderr,
                         );
+                        let _ = write!(anstream::stderr(), "{}", text);
                         1
                     }
                 }
@@ -322,7 +446,7 @@ fn rendered_clap_error(e: &clap::Error, lang: Lang) -> String {
         || kind == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
     {
         format!(
-            "{}\n{}\n",
+            "{}\n\n{}\n",
             s.trim_end(),
             livesrc::render::help_examples(lang)
         )

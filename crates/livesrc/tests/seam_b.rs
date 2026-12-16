@@ -1,9 +1,10 @@
 //! Seam B (ticket 02): Extraction + RenderOpts -> text. Default, -F, --json,
 //! all error categories (zh/en), lang detect, pipe opts, headers hint, help examples.
 use livesrc::render::{
-    color_enabled, hyperlink_enabled, render_default, render_error, render_full,
-    render_headers_hint, render_json, render_offline, resolve_when, scan_color_flag, ColorWhen,
-    Lang, RenderOpts,
+    color_enabled, hyperlink_enabled, render_client_build_error, render_cookies_error,
+    render_default, render_error, render_full, render_headers_hint, render_json,
+    render_no_streams_error, render_offline, render_proxy_error, render_runtime_error,
+    resolve_when, scan_color_flag, ColorWhen, Lang, RenderOpts,
 };
 use livesrc_core::{Category, Error, Extraction, Format, LiveStatus, Quality, Room, Stream};
 use std::collections::HashMap;
@@ -651,4 +652,95 @@ fn live_with_empty_streams_is_no_streams_not_offline() {
         serde_json::from_str(&livesrc::render::render_json(&ex).unwrap()).unwrap();
     assert_eq!(v["room"]["live_status"], "live");
     assert_eq!(v["streams"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn cookies_read_error_three_parts_bilingual() {
+    let zh = render_cookies_error("F:/x/cookies.txt", "os error 2", Lang::Zh, false);
+    assert_eq!(
+        zh,
+        "error: 无法读取 --cookies 文件\n原因: F:/x/cookies.txt: os error 2\n建议: 请检查文件路径是否存在且可读\n"
+    );
+    let en = render_cookies_error("F:/x/cookies.txt", "os error 2", Lang::En, false);
+    assert_eq!(
+        en,
+        "error: cannot read --cookies file\ncause: F:/x/cookies.txt: os error 2\nhint: check that the file exists and is readable\n"
+    );
+    let zh_c = render_cookies_error("F:/x/cookies.txt", "os error 2", Lang::Zh, true);
+    assert!(
+        zh_c.starts_with("\x1b[1m\x1b[31merror:\x1b[0m "),
+        "{zh_c:?}"
+    );
+    assert_eq!(
+        zh_c.lines().filter(|l| l.contains("\x1b")).count(),
+        1,
+        "{zh_c:?}"
+    );
+}
+
+#[test]
+fn proxy_error_three_parts_bilingual_shows_bad_value() {
+    let zh = render_proxy_error("://bad", "builder error", Lang::Zh, false);
+    assert_eq!(
+        zh,
+        "error: 代理地址无效\n原因: ://bad: builder error\n建议: 请通过 --proxy 提供形如 http://127.0.0.1:7890 的地址后重试\n"
+    );
+    let en = render_proxy_error("://bad", "builder error", Lang::En, false);
+    assert_eq!(
+        en,
+        "error: invalid proxy\ncause: ://bad: builder error\nhint: pass a proxy URL like http://127.0.0.1:7890 via --proxy and retry\n"
+    );
+    assert!(zh.contains("://bad") && en.contains("://bad"));
+}
+
+#[test]
+fn client_build_and_runtime_errors_three_parts_bilingual() {
+    for (zh, en) in [
+        (
+            render_client_build_error("tls fail", Lang::Zh, false),
+            render_client_build_error("tls fail", Lang::En, false),
+        ),
+        (
+            render_runtime_error("no worker", Lang::Zh, false),
+            render_runtime_error("no worker", Lang::En, false),
+        ),
+    ] {
+        assert_eq!(zh.lines().count(), 3, "{zh:?}");
+        assert!(zh.starts_with("error: "), "{zh:?}");
+        assert!(zh.contains("原因: "), "{zh:?}");
+        assert!(zh.contains("建议: "), "{zh:?}");
+        assert!(!zh.contains("\x1b"), "{zh:?}");
+        assert_eq!(en.lines().count(), 3, "{en:?}");
+        assert!(en.starts_with("error: "), "{en:?}");
+        assert!(en.contains("cause: "), "{en:?}");
+        assert!(en.contains("hint: "), "{en:?}");
+        assert!(!en.contains("\x1b"), "{en:?}");
+    }
+    assert_eq!(
+        render_client_build_error("tls fail", Lang::Zh, false),
+        "error: 无法创建 HTTP 客户端\n原因: tls fail\n建议: 请重试; 若反复失败, 请反馈错误信息给开发者\n"
+    );
+    assert_eq!(
+        render_runtime_error("no worker", Lang::En, false),
+        "error: failed to start runtime\ncause: no worker\nhint: retry; if it keeps failing, report the error to the developers\n"
+    );
+}
+
+#[test]
+fn no_streams_error_three_parts_bilingual_suggests_retry() {
+    let ex = Extraction {
+        schema_version: 1,
+        room: sample_room(LiveStatus::Live),
+        streams: vec![],
+    };
+    let zh = render_no_streams_error(&ex, Lang::Zh, false);
+    assert_eq!(
+        zh,
+        "error: 直播间已开播, 但还没有流\n原因: twitch dakotaz\n建议: 请稍后重试\n"
+    );
+    let en = render_no_streams_error(&ex, Lang::En, false);
+    assert_eq!(
+        en,
+        "error: room is live but has no stream yet\ncause: twitch dakotaz\nhint: retry shortly\n"
+    );
 }

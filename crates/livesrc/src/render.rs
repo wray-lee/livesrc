@@ -421,6 +421,76 @@ pub fn render_offline(extraction: &Extraction, lang: Lang, color: bool) -> Strin
     }
 }
 
+fn three_part(title: &str, cause: &str, suggestion: &str, lang: Lang, color: bool) -> String {
+    let prefix = accent("error:", color);
+    match lang {
+        Lang::Zh => format!("{prefix} {title}\n原因: {cause}\n建议: {suggestion}\n"),
+        Lang::En => format!("{prefix} {title}\ncause: {cause}\nhint: {suggestion}\n"),
+    }
+}
+
+pub fn render_cookies_error(path: &str, detail: &str, lang: Lang, color: bool) -> String {
+    let (t, s) = match lang {
+        Lang::Zh => ("无法读取 --cookies 文件", "请检查文件路径是否存在且可读"),
+        Lang::En => (
+            "cannot read --cookies file",
+            "check that the file exists and is readable",
+        ),
+    };
+    three_part(t, &format!("{path}: {detail}"), s, lang, color)
+}
+
+pub fn render_proxy_error(value: &str, detail: &str, lang: Lang, color: bool) -> String {
+    let (t, s) = match lang {
+        Lang::Zh => (
+            "代理地址无效",
+            "请通过 --proxy 提供形如 http://127.0.0.1:7890 的地址后重试",
+        ),
+        Lang::En => (
+            "invalid proxy",
+            "pass a proxy URL like http://127.0.0.1:7890 via --proxy and retry",
+        ),
+    };
+    three_part(t, &format!("{value}: {detail}"), s, lang, color)
+}
+
+pub fn render_client_build_error(detail: &str, lang: Lang, color: bool) -> String {
+    let (t, s) = match lang {
+        Lang::Zh => (
+            "无法创建 HTTP 客户端",
+            "请重试; 若反复失败, 请反馈错误信息给开发者",
+        ),
+        Lang::En => (
+            "failed to build HTTP client",
+            "retry; if it keeps failing, report the error to the developers",
+        ),
+    };
+    three_part(t, detail, s, lang, color)
+}
+
+pub fn render_runtime_error(detail: &str, lang: Lang, color: bool) -> String {
+    let (t, s) = match lang {
+        Lang::Zh => (
+            "无法启动运行时",
+            "请重试; 若反复失败, 请反馈错误信息给开发者",
+        ),
+        Lang::En => (
+            "failed to start runtime",
+            "retry; if it keeps failing, report the error to the developers",
+        ),
+    };
+    three_part(t, detail, s, lang, color)
+}
+
+pub fn render_no_streams_error(extraction: &Extraction, lang: Lang, color: bool) -> String {
+    let (t, s) = match lang {
+        Lang::Zh => ("直播间已开播, 但还没有流", "请稍后重试"),
+        Lang::En => ("room is live but has no stream yet", "retry shortly"),
+    };
+    let cause = format!("{} {}", extraction.room.platform, extraction.room.room_id);
+    three_part(t, &cause, s, lang, color)
+}
+
 pub fn help_examples(lang: Lang) -> &'static str {
     match lang {
         Lang::Zh => "示例:\n  livesrc https://www.twitch.tv/dakotaz\n  livesrc -F https://www.twitch.tv/dakotaz\n  livesrc https://www.twitch.tv/dakotaz --json\n  mpv $(livesrc twitch:dakotaz)",
