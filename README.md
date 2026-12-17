@@ -38,7 +38,9 @@ All platforms accept the `platform:room` shorthand, for example `huya:660000` or
 
 ## Installation
 
-There are no prebuilt release packages yet, so you need to build from source. Install the [Rust](https://www.rust-lang.org/tools/install) stable toolchain first, then:
+Download the archive for your system from [Releases](https://github.com/wray-lee/livesrc/releases/latest), extract it, and put `livesrc` (`livesrc.exe` on Windows) somewhere on your `PATH`. Prebuilt binaries cover Windows x64, Linux x64 and arm64 (static musl), and macOS Apple Silicon and Intel. The macOS binaries are not signed; if Gatekeeper blocks one, run `xattr -d com.apple.quarantine livesrc`.
+
+To build from source, install the [Rust](https://www.rust-lang.org/tools/install) stable toolchain, then:
 
 ```sh
 cargo install --git https://github.com/wray-lee/livesrc livesrc

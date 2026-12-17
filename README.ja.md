@@ -38,7 +38,9 @@ livesrc は単一の実行ファイルで、Rust で書かれています。す�
 
 ## インストール
 
-現時点ではビルド済みのリリースパッケージはなく、ソースからビルドする必要があります。まず [Rust](https://www.rust-lang.org/tools/install) の stable ツールチェーンをインストールしてから、次を実行します。
+[Releases](https://github.com/wray-lee/livesrc/releases/latest) からお使いのシステム向けのアーカイブをダウンロードして展開し、`livesrc`（Windows では `livesrc.exe`）を `PATH` の通った場所に置いてください。ビルド済みバイナリは Windows x64、Linux x64 / arm64（musl 静的リンク）、macOS（Apple Silicon / Intel）向けがあります。macOS 版は署名していないため、Gatekeeper にブロックされた場合は `xattr -d com.apple.quarantine livesrc` を実行してください。
+
+ソースからビルドする場合は、[Rust](https://www.rust-lang.org/tools/install) の stable ツールチェーンをインストールしてから、次を実行します。
 
 ```sh
 cargo install --git https://github.com/wray-lee/livesrc livesrc

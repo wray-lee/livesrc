@@ -21,3 +21,8 @@ anstyle = "1"
 indicatif = "0.18"
 supports-hyperlinks = "3"
 unicode-width = "0.2"
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1

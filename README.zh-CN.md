@@ -38,7 +38,9 @@ livesrc 是单个可执行文件，用 Rust 编写，所有平台签名都用 Ru
 
 ## 安装
 
-目前还没有预编译的发布包，需要从源码编译。先安装 [Rust](https://www.rust-lang.org/tools/install) stable 工具链，然后：
+从 [Releases](https://github.com/wray-lee/livesrc/releases/latest) 下载对应系统的压缩包，解压后把 `livesrc`（Windows 上是 `livesrc.exe`）放到 `PATH` 里的目录。预编译版本覆盖 Windows x64、Linux x64 和 arm64（musl 静态链接）、macOS Apple Silicon 和 Intel。macOS 版本没有签名，如果被 Gatekeeper 拦截，运行 `xattr -d com.apple.quarantine livesrc`。
+
+从源码编译：先安装 [Rust](https://www.rust-lang.org/tools/install) stable 工具链，然后：
 
 ```sh
 cargo install --git https://github.com/wray-lee/livesrc livesrc
