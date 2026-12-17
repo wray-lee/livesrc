@@ -1,9 +1,17 @@
-# livesrc
+<p align="center">
+  <img src="assets/icon.png" width="128" height="128" alt="livesrc icon">
+</p>
 
-用一条命令拿到直播间的真实流地址，交给 mpv、PotPlayer、VLC、ffmpeg 或你自己的脚本。
+<h1 align="center">livesrc</h1>
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
+<p align="center">Get the real stream URL of a live room with one command, then hand it to mpv, PotPlayer, VLC, ffmpeg, or your own script.</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust stable"></a>
+</p>
+
+<p align="center"><b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
 ```console
 $ livesrc https://www.huya.com/660000
@@ -12,68 +20,68 @@ https://al-game.flv.huya.com/src/...imgplus.flv?wsSecret=...
 $ mpv $(livesrc https://live.bilibili.com/545068)
 ```
 
-livesrc 是单个可执行文件，用 Rust 编写，所有平台签名都用 Rust 重新实现，不依赖 Python、Node.js 或内嵌 JS 引擎。不登录也能用；提供 cookie 后可以拿到登录才开放的清晰度。
+livesrc is a single executable written in Rust. Every platform signature is reimplemented in Rust, with no dependency on Python, Node.js, or an embedded JS engine. It works without logging in; with a cookie, you also get the qualities that are only available to logged-in users.
 
-## 支持的平台
+## Supported platforms
 
-| 平台 | 可以输入 | 封装格式 |
+| Platform | Accepted input | Container formats |
 |---|---|---|
-| 哔哩哔哩 | `live.bilibili.com/<房间号>`，包括短号；`b23.tv` 短链 | FLV、HLS |
-| 斗鱼 | `douyu.com/<房间号>`，包括靓号 | FLV |
-| 虎牙 | `huya.com/<房间号或别名>` | FLV、HLS，全部 CDN 线路 |
-| 抖音 | `live.douyin.com/<房间号>`；`v.douyin.com` 短链；App 里"分享"复制出的整段文字 | FLV、HLS |
-| 快手 | `live.kuaishou.com/u/<用户>`；`v.kuaishou.com` 短链 | FLV、HLS |
-| YouTube | `watch?v=`、`youtu.be`、`/@handle`、`/@handle/live`、`/channel/<id>/live` | HLS，按清晰度拆分 |
-| Twitch | `twitch.tv/<频道>` | HLS，包括各分辨率档位和 audio_only |
+| Bilibili | `live.bilibili.com/<room id>`, including short ids; `b23.tv` short links | FLV, HLS |
+| Douyu | `douyu.com/<room id>`, including vanity ids | FLV |
+| Huya | `huya.com/<room id or alias>` | FLV, HLS, all CDN lines |
+| Douyin | `live.douyin.com/<room id>`; `v.douyin.com` short links; the entire share text copied from the app's "Share" button | FLV, HLS |
+| Kuaishou | `live.kuaishou.com/u/<user>`; `v.kuaishou.com` short links | FLV, HLS |
+| YouTube | `watch?v=`, `youtu.be`, `/@handle`, `/@handle/live`, `/channel/<id>/live` | HLS, split by quality |
+| Twitch | `twitch.tv/<channel>` | HLS, including each resolution tier and audio_only |
 
-所有平台都支持 `平台:房间号` 简写，例如 `huya:660000`、`twitch:dakotaz`。平台名用上表各平台的英文 id：`bilibili`、`douyu`、`huya`、`douyin`、`kuaishou`、`youtube`、`twitch`。纯数字不会被猜测成任何平台。
+All platforms accept the `platform:room` shorthand, for example `huya:660000` or `twitch:dakotaz`. The platform name is the English id: `bilibili`, `douyu`, `huya`, `douyin`, `kuaishou`, `youtube`, `twitch`. livesrc never guesses a platform from a bare number.
 
-## 安装
+## Installation
 
-目前还没有预编译的发布包，需要从源码编译。先安装 [Rust](https://www.rust-lang.org/tools/install) stable 工具链，然后：
+There are no prebuilt release packages yet, so you need to build from source. Install the [Rust](https://www.rust-lang.org/tools/install) stable toolchain first, then:
 
 ```sh
 cargo install --git https://github.com/wray-lee/livesrc livesrc
 ```
 
-或者克隆仓库后编译：
+Or clone the repository and build:
 
 ```sh
 git clone https://github.com/wray-lee/livesrc
 cd livesrc
 cargo build --release
-# 可执行文件在 target/release/livesrc
+# the executable is at target/release/livesrc
 ```
 
-## 用法
+## Usage
 
 ```text
-livesrc <输入> [-F | --json] [-q 清晰度] [--line 线路] [--format flv|hls]
-               [--cookies 文件] [--proxy URL] [--color auto|always|never] [-v]
+livesrc <input> [-F | --json] [-q quality] [--line line] [--format flv|hls]
+                [--cookies file] [--proxy URL] [--color auto|always|never] [-v]
 ```
 
-### 默认：输出一条地址
+### Default: print one URL
 
-不加参数时，stdout 只有一行流地址，方便直接嵌进命令里。livesrc 会选最高清晰度；同一清晰度下优先 FLV（Twitch、YouTube 只有 HLS）；线路用平台推荐的第一条。
+With no options, stdout contains only the stream URL on a single line, so it can be embedded directly in a command. livesrc picks the highest quality; for the same quality it prefers FLV (Twitch and YouTube only have HLS), and it uses the first line recommended by the platform.
 
 ```sh
 mpv $(livesrc https://www.douyu.com/24422)
 ffmpeg -i "$(livesrc huya:660000)" -c copy out.flv
 ```
 
-如果这条流需要特定请求头才能播放，livesrc 会在 stderr 提示一次，stdout 不受影响。
+If the stream needs specific request headers to play, livesrc prints a note to stderr once, such as `note: this stream needs request headers (Origin, Referer, User-Agent), set them in your player`; stdout is not affected.
 
-### `-F`：查看全部清晰度和线路
+### `-F`: list all qualities and lines
 
 ```console
 $ livesrc -F huya:660000
-● 开播 huya 660000
-标题 【预告】29日4点 S16瑞士轮第五日
-主播 虎牙英雄联盟赛事
-分区 英雄联盟  观众 19.2万
-房间 https://www.huya.com/660000
+● LIVE huya 660000
+Title    【预告】29日4点 S16瑞士轮第五日
+Streamer 虎牙英雄联盟赛事
+Category 英雄联盟  viewers 194312
+Room     https://www.huya.com/660000
 
-线路说明: 每组第一行为 FLV (.flv), 第二行为 HLS (.m3u8)
+legend: first line in each group is FLV (.flv), second is HLS (.m3u8)
 
 2K
   AL
@@ -88,9 +96,9 @@ $ livesrc -F huya:660000
     ...
 ```
 
-上面是节选，URL 中间部分已省略。实际输出里每条 URL 完整地独占一行，不截断，也不插入颜色代码，可以直接复制。在终端里，开播标记有颜色，清晰度名加粗；在支持超链接的终端（Windows Terminal、VS Code 等）里，房间号可以点击打开网页。
+The output above is an excerpt; the middle of each URL is omitted. In the actual output every URL appears in full on its own line, with no truncation and no color codes, so it can be copied directly. In a terminal, the live badge is colored and quality names are bold; in terminals that support hyperlinks (Windows Terminal, VS Code, etc.), clicking the room id opens the web page.
 
-### `--json`：给脚本用
+### `--json`: for scripts
 
 ```console
 $ livesrc --json huya:660000
@@ -123,12 +131,12 @@ $ livesrc --json huya:660000
 }
 ```
 
-- `schema_version` 在结构变化时递增，脚本可以用它检查兼容性。
-- `streams` 按清晰度从高到低排列。
-- `headers` 是播放这条流需要带的请求头，可能为空。
-- `live_status` 是 `live`、`offline` 或 `rerun`（斗鱼轮播、录播重放）。
+- `schema_version` is incremented when the structure changes, so scripts can use it to check compatibility.
+- `streams` is sorted by quality from highest to lowest.
+- `headers` are the request headers needed to play this stream; it may be empty.
+- `live_status` is `live`, `offline`, or `rerun` (Douyu rerun loop or recorded rebroadcast).
 
-把请求头交给 mpv（需要 [jq](https://jqlang.org/)）：
+Pass the request headers to mpv (requires [jq](https://jqlang.org/)):
 
 ```sh
 s=$(livesrc --json huya:660000 | jq -c '.streams[0]')
@@ -137,160 +145,160 @@ mpv --referrer="$(jq -r '.headers.Referer // empty' <<<"$s")" \
     "$(jq -r .url <<<"$s")"
 ```
 
-### 筛选
+### Filtering
 
-| 参数 | 作用 |
+| Option | Effect |
 |---|---|
-| `-q, --quality` | `best`、`worst`、平台原始名称（如 `原画`、`1080p60`），或分辨率数字（`720` 匹配 `720p` 和 `720p60`） |
-| `--line` | 线路名，用 `-F` 里显示的名字，如 `TX` |
-| `--format` | `flv` 或 `hls` |
+| `-q, --quality` | `best`, `worst`, the platform's original quality name (such as `原画`, `1080p60`), or a resolution number (`720` matches `720p` and `720p60`) |
+| `--line` | Line name as shown by `-F`, such as `TX` |
+| `--format` | `flv` or `hls` |
 
-只给 `-q` 时，线路和格式按默认规则自动选。要求的清晰度不存在时，livesrc 会报错，不会悄悄换成别的。哔哩哔哩、斗鱼和 Twitch 会在错误里列出可用的清晰度，其它平台请用 `-F` 查看。
+When only `-q` is given, the line and format are chosen automatically by the default rules. If the requested quality does not exist, livesrc returns an error rather than silently substituting another one. Bilibili, Douyu, and Twitch list the available qualities in the error message; for other platforms, use `-F` to see them.
 
 ```sh
 livesrc -q 720 https://www.twitch.tv/dakotaz
 livesrc -q worst --format hls huya:660000
 ```
 
-### 退出码
+### Exit codes
 
-| 退出码 | 含义 |
+| Exit code | Meaning |
 |---|---|
-| 0 | 成功 |
-| 1 | 错误（网络、风控、房间不存在、平台接口变化等） |
-| 2 | 参数用法错误 |
-| 3 | 未开播，或者只是轮播、录播重放 |
+| 0 | Success |
+| 1 | Error (network, rate limiting, room does not exist, platform API changed, etc.) |
+| 2 | Invalid command-line usage |
+| 3 | Not live, or only a rerun loop or recorded rebroadcast |
 
 ```sh
-if url=$(livesrc huya:660000); then mpv "$url"; elif [ $? -eq 3 ]; then echo "还没开播"; fi
+if url=$(livesrc huya:660000); then mpv "$url"; elif [ $? -eq 3 ]; then echo "not live yet"; fi
 ```
 
-## 错误提示
+## Error messages
 
-错误分三段写到 stderr：错误、原因、建议。
+Errors are written to stderr in three parts: error, cause, and hint.
 
 ```console
 $ livesrc https://example.com/x
-error: 不支持的输入
-原因: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube)
-建议: 请提供直播间 URL 或形如 huya:660000 的简写
+error: unsupported input
+cause: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube)
+hint: provide a room URL or shorthand like huya:660000
 ```
 
-遇到解析失败时，加 `-v` 重跑一次。stderr 上会列出每个请求的方法、URL、状态码和耗时，cookie 和 token 已打码，可以直接贴到 issue 里。
+When parsing fails, rerun with `-v`. stderr then lists the method, URL, status code, and elapsed time of each request, with cookies and tokens redacted, so you can paste it straight into an issue.
 
-## Cookie、代理和配置文件
+## Cookies, proxy, and config file
 
-### Cookie
+### Cookies
 
-有些清晰度要登录才能拿到。用浏览器扩展导出 Netscape 格式的 cookie 文件（和 yt-dlp 的 `--cookies` 是同一种格式），然后：
+Some qualities require logging in. Export a Netscape-format cookie file with a browser extension (the same format as yt-dlp's `--cookies`), then:
 
 ```sh
 livesrc --cookies cookies.txt https://live.bilibili.com/545068
 ```
 
-每个平台只会收到它自己域名下的 cookie，B 站的登录态不会被发给斗鱼。斗鱼只发送 `acf_*` 和 `dy_did`。
+Each platform only receives cookies for its own domain, so Bilibili login state is never sent to Douyu. For Douyu, livesrc sends only `acf_*` and `dy_did`.
 
 > [!WARNING]
-> cookie 文件等同于你的登录凭据。不要把它放进 git 仓库，也不要贴到 issue 里。
+> A cookie file is equivalent to your login credentials. Do not put it in a git repository, and do not paste it into an issue.
 
-### 代理
+### Proxy
 
-在国内访问 YouTube、Twitch 需要代理。优先级从高到低：
+Accessing YouTube and Twitch from mainland China requires a proxy. Priority from highest to lowest:
 
 1. `--proxy http://127.0.0.1:7890`
-2. 配置文件里的 `proxy`
-3. 环境变量 `HTTPS_PROXY`，然后是 `ALL_PROXY`
+2. `proxy` in the config file
+3. The `HTTPS_PROXY` environment variable, then `ALL_PROXY`
 
-### 配置文件
+### Config file
 
-位置：
+Locations:
 
-| 系统 | 路径 |
+| System | Path |
 |---|---|
 | Windows | `%APPDATA%\livesrc\config.toml` |
-| Linux、macOS | `$XDG_CONFIG_HOME/livesrc/config.toml`，未设置时为 `~/.config/livesrc/config.toml` |
+| Linux, macOS | `$XDG_CONFIG_HOME/livesrc/config.toml`, or `~/.config/livesrc/config.toml` when unset |
 
-如果设置了 `XDG_CONFIG_HOME`，所有系统都优先用它。设置环境变量 `LIVESRC_CONFIG` 可以直接指定配置文件路径。没有配置文件时一切照常工作。
+If `XDG_CONFIG_HOME` is set, it takes precedence on every system. The `LIVESRC_CONFIG` environment variable directly specifies the config file path. Without a config file, everything works as usual.
 
 ```toml
 proxy = "http://127.0.0.1:7890"
-format = "hls"      # 默认封装格式偏好：flv 或 hls
-color = "auto"      # auto、always、never
+format = "hls"      # default container format preference: flv or hls
+color = "auto"      # auto, always, never
 
 [cookies]
-# 每个平台一行，值就是浏览器请求头里的 Cookie 字符串
+# one line per platform; the value is the Cookie string from the browser request headers
 bilibili = "SESSDATA=...; bili_jct=..."
 douyin = "sessionid=..."
 ```
 
-命令行的 `--cookies` 会覆盖配置文件里同一平台的 cookie。
+`--cookies` on the command line overrides the cookie for the same platform in the config file.
 
-### 语言和颜色
+### Language and color
 
-- `LC_ALL` 或 `LANG` 以 `en` 开头时界面是英文，其它情况是中文。
-- stdout 不是终端时（管道、重定向）自动输出纯文本，不带颜色和控制字符。
-- 颜色由 `--color` 决定；没给时依次看 `NO_COLOR`、`CLICOLOR_FORCE`、`CLICOLOR=0` 环境变量，最后看配置文件。
-- spinner 和提示只写 stderr，stdout 永远只有数据。
+- The interface is in English when `LC_ALL` or `LANG` starts with `en` (for example, `LANG=en_US.UTF-8`; a non-empty `LC_ALL` takes precedence), and in Chinese in all other cases. English and Chinese are the only interface languages.
+- When stdout is not a terminal (pipes, redirection), plain text is output automatically, without colors or control characters.
+- Color is controlled by `--color`; when the flag is not given, livesrc checks `NO_COLOR`, `CLICOLOR_FORCE`, and `CLICOLOR=0` in that order, and finally the config file.
+- The spinner and hints are written only to stderr; stdout holds only data.
 
-## 已知限制
+## Known limitations
 
-- 快手、抖音对同一 IP 的请求频率很敏感，短时间内反复请求会被暂时限流，livesrc 会提示"被风控"。等几分钟再试。
-- 登录后拿更高清晰度的功能已经实现，但还没有用真实账号完整实测。
-- 虎牙没有实现 WUP `getCdnTokenInfoEx` 接口，目前用网页数据重算 anti-code；也没有处理 4K 档位需要的 `dMod` 参数，4K 地址可能播不了。
-- 参数写错时 clap 输出的用法提示还是英文。
-- YouTube 依赖 ANDROID 客户端接口。如果 YouTube 收紧 PO token，可能会失效，届时会报"平台接口可能已变更"。
+- Kuaishou and Douyin are sensitive to request frequency from the same IP. Repeated requests within a short period are temporarily rate limited, and livesrc reports "rate limited". Wait a few minutes and try again.
+- Fetching higher qualities after logging in is implemented, but has not yet been fully tested with a real account.
+- Huya does not implement the WUP `getCdnTokenInfoEx` interface; it currently recomputes anti-code from web page data. The `dMod` parameter needed for the 4K tier is also not handled, so 4K URLs may not play.
+- When an option is invalid or misspelled, the usage message printed by clap is still in English.
+- YouTube relies on the ANDROID client interface. If YouTube tightens PO token requirements, this may stop working, and livesrc will then report "platform API may have changed".
 
-## 计划中
+## Planned
 
-v2 计划加入：
+v2 is planned to add:
 
-- Web 前端，可以在网页里播放并叠加弹幕
-- 一键跳转 mpv、PotPlayer 等播放器
-- 发行版分为纯命令行版和带前端的 full 版，full 版提供 Docker 镜像
+- A web frontend to play streams and overlay danmaku in the browser
+- One-click handoff to players such as mpv and PotPlayer
+- Releases split into a command-line-only build and a full build with the frontend; the full build will have a Docker image
 
-## 作为库使用
+## Using as a library
 
-`crates/livesrc-core` 是和界面无关的核心库，公开入口只有一个异步函数 `livesrc_core::extract(session, input, selection)`，返回上面 JSON 对应的 `Extraction` 类型。目前没有发布到 crates.io，可以用 git 依赖引用。调用方式可以参考 `crates/livesrc/src/main.rs`。
+`crates/livesrc-core` is the UI-independent core library. Its only public entry point is the async function `livesrc_core::extract(session, input, selection)`, which returns the `Extraction` type corresponding to the JSON above. It is not published to crates.io yet; you can reference it as a git dependency. See `crates/livesrc/src/main.rs` for how to call it.
 
-## 开发
+## Development
 
 ```sh
-cargo test                      # 离线测试，用录制好的平台响应回放
+cargo test                      # offline tests, replaying recorded platform responses
 cargo clippy --all-targets -- -D warnings
 ```
 
-每个平台还有一个默认跳过的联网冒烟测试，房间号通过环境变量传入：
+Each platform also has a network smoke test that is skipped by default; the room id is passed in through an environment variable:
 
 ```sh
 LIVESRC_HUYA_ROOM=660000 cargo test -p livesrc-core --test smoke_huya -- --ignored
 ```
 
-可用的变量：`LIVESRC_BILIBILI_ROOM`、`LIVESRC_DOUYU_ROOM`、`LIVESRC_HUYA_ROOM`、`LIVESRC_DOUYIN_ROOM`、`LIVESRC_KUAISHOU_ROOM`、`LIVESRC_YOUTUBE_ROOM`、`LIVESRC_TWITCH_CHANNEL`。
+Available variables: `LIVESRC_BILIBILI_ROOM`, `LIVESRC_DOUYU_ROOM`, `LIVESRC_HUYA_ROOM`, `LIVESRC_DOUYIN_ROOM`, `LIVESRC_KUAISHOU_ROOM`, `LIVESRC_YOUTUBE_ROOM`, `LIVESRC_TWITCH_CHANNEL`.
 
-设计文档：
+Design documents:
 
-- [GLOSSARY.md](GLOSSARY.md)：术语表
-- [docs/spec/v1-live-sources.md](docs/spec/v1-live-sources.md)：v1 规格
-- [docs/adr/](docs/adr/)：架构决策记录
+- [GLOSSARY.md](GLOSSARY.md): glossary
+- [docs/spec/v1-live-sources.md](docs/spec/v1-live-sources.md): v1 spec
+- [docs/adr/](docs/adr/): architecture decision records
 
-在 Windows 上，如果 Git Bash 的 `/usr/bin/link` 挡住了 MSVC 的 `link.exe`，可以改用 GNU 工具链：`RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu cargo build --release`。
+On Windows, if Git Bash's `/usr/bin/link` shadows MSVC's `link.exe`, you can switch to the GNU toolchain: `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu cargo build --release`.
 
-提交测试数据（fixture）前，请确认里面没有真实的 cookie、token、IP 或设备 ID。
+Before committing test data (fixtures), make sure they contain no real cookies, tokens, IP addresses, or device IDs.
 
-## 致谢
+## Acknowledgements
 
-各平台的接口和签名参考了这些项目：
+These projects were used as references for platform APIs and signatures:
 
-- [dart_simple_live](https://github.com/June6699/dart_simple_live)（GPL-3.0）
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp)（Unlicense）
-- [streamlink](https://github.com/streamlink/streamlink)（BSD-2-Clause）
-- [streamget](https://github.com/ihmily/streamget)（MIT）
-- [biliup](https://github.com/biliup/biliup)（MIT）
+- [dart_simple_live](https://github.com/June6699/dart_simple_live) (GPL-3.0)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense)
+- [streamlink](https://github.com/streamlink/streamlink) (BSD-2-Clause)
+- [streamget](https://github.com/ihmily/streamget) (MIT)
+- [biliup](https://github.com/biliup/biliup) (MIT)
 
-## 免责声明
+## Disclaimer
 
-本项目只解析公开可访问的直播流地址，不绕过付费、DRM 或地区限制。请遵守各平台的用户协议，仅用于个人观看。
+This project only resolves publicly accessible live stream URLs and does not bypass payment, DRM, or regional restrictions. Follow each platform's terms of service and use it for personal viewing only.
 
-## 许可证
+## License
 
 [GPL-3.0-or-later](LICENSE)
