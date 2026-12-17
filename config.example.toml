@@ -1,0 +1,31 @@
+# livesrc config example. Every setting is optional.
+#
+# Copy this file to:
+#   Windows       %APPDATA%\livesrc\config.toml
+#   Linux, macOS  $XDG_CONFIG_HOME/livesrc/config.toml (unset: ~/.config/livesrc/config.toml)
+# or set LIVESRC_CONFIG to any path. Then remove the leading "# " from the
+# lines you want to use.
+#
+# Once you fill in cookies, this file holds your logins. Keep it out of git.
+
+# Proxy for every request. --proxy overrides it; it overrides HTTPS_PROXY and ALL_PROXY.
+# proxy = "http://127.0.0.1:7890"
+
+# Preferred container when a platform offers both: flv or hls.
+# Without it, FLV wins at equal quality. --format overrides it.
+# format = "hls"
+
+# Color: auto, always or never. --color, NO_COLOR, CLICOLOR_FORCE and
+# CLICOLOR=0 all take precedence over it.
+# color = "auto"
+
+[cookies]
+# One line per platform. The value is the Cookie request header string copied
+# from the browser dev tools. A --cookies file overrides the same platform.
+# bilibili = "SESSDATA=...; bili_jct=..."
+# douyu    = "dy_did=...; acf_auth=..."  # only dy_did and acf_* are sent
+# huya     = "..."
+# douyin   = "sessionid=..."
+# kuaishou = "..."
+# youtube  = "..."
+# twitch   = "auth-token=..."

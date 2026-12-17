@@ -599,3 +599,40 @@ async fn twitch_429_fixture_retries_then_rate_limited() {
         .unwrap_err();
     assert_eq!(err.category(), Category::RateLimited, "err: {:?}", err);
 }
+
+
+/// config.example.toml stays in sync with the parser: as shipped it changes
+/// nothing, and uncommenting every setting line yields every key and platform.
+#[test]
+fn config_example_parses() {
+    let text = include_str!("../../../config.example.toml");
+    assert_eq!(Config::parse(text), Config::default());
+    let uncommented: String = text
+        .lines()
+        .map(|l| match l.strip_prefix("# ") {
+            Some(rest)
+                if rest.split_once('=').is_some_and(|(k, _)| {
+                    let k = k.trim();
+                    !k.is_empty() && k.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+                }) =>
+            {
+                rest
+            }
+            _ => l,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let c = Config::parse(&uncommented);
+    assert_eq!(c.proxy.as_deref(), Some("http://127.0.0.1:7890"));
+    assert_eq!(c.format.as_deref(), Some("hls"));
+    assert_eq!(c.color.as_deref(), Some("auto"));
+    let mut got: Vec<_> = c.credentials.keys().cloned().collect();
+    got.sort();
+    let mut want: Vec<_> = livesrc_core::config::PLATFORM_DOMAINS
+        .iter()
+        .map(|(id, _)| id.to_string())
+        .collect();
+    want.sort();
+    assert_eq!(got, want);
+    assert_eq!(c.credentials["douyu"], "dy_did=...; acf_auth=...");
+}

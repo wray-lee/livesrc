@@ -228,6 +228,21 @@ livesrc --cookies cookies.txt https://live.bilibili.com/545068
 
 `XDG_CONFIG_HOME` が設定されている場合は、どのシステムでもそちらが優先されます。環境変数 `LIVESRC_CONFIG` を設定すると、設定ファイルのパスを直接指定できます。設定ファイルがなくても通常どおり動作します。
 
+リポジトリ直下の [`config.example.toml`](config.example.toml) に、対応しているすべてのキーが説明コメント付きで、すべてコメントアウトした状態で載っています。上のパスにコピーしてから、使う行のコメントを外してください:
+
+```sh
+# Linux、macOS
+mkdir -p ~/.config/livesrc && cp config.example.toml ~/.config/livesrc/config.toml
+```
+
+```powershell
+# Windows (PowerShell)
+New-Item -ItemType Directory -Force "$env:APPDATA\livesrc" | Out-Null
+Copy-Item config.example.toml "$env:APPDATA\livesrc\config.toml"
+```
+
+よく使う設定は次のとおりです:
+
 ```toml
 proxy = "http://127.0.0.1:7890"
 format = "hls"      # 既定のコンテナ形式の好み: flv または hls

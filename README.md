@@ -222,6 +222,21 @@ Locations:
 
 If `XDG_CONFIG_HOME` is set, it takes precedence on every system. The `LIVESRC_CONFIG` environment variable directly specifies the config file path. Without a config file, everything works as usual.
 
+The repo root has [`config.example.toml`](config.example.toml), which lists every supported key with a comment, all commented out. Copy it to the path above, then uncomment the lines you need:
+
+```sh
+# Linux, macOS
+mkdir -p ~/.config/livesrc && cp config.example.toml ~/.config/livesrc/config.toml
+```
+
+```powershell
+# Windows (PowerShell)
+New-Item -ItemType Directory -Force "$env:APPDATA\livesrc" | Out-Null
+Copy-Item config.example.toml "$env:APPDATA\livesrc\config.toml"
+```
+
+The most common settings look like this:
+
 ```toml
 proxy = "http://127.0.0.1:7890"
 format = "hls"      # default container format preference: flv or hls

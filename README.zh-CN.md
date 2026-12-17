@@ -222,6 +222,21 @@ livesrc --cookies cookies.txt https://live.bilibili.com/545068
 
 如果设置了 `XDG_CONFIG_HOME`，所有系统都优先用它。设置环境变量 `LIVESRC_CONFIG` 可以直接指定配置文件路径。没有配置文件时一切照常工作。
 
+仓库根目录的 [`config.example.toml`](config.example.toml) 列出了所有支持的配置项，每项都带说明，并且全部注释掉了。把它复制到上面的路径，再去掉需要的那几行前面的注释：
+
+```sh
+# Linux、macOS
+mkdir -p ~/.config/livesrc && cp config.example.toml ~/.config/livesrc/config.toml
+```
+
+```powershell
+# Windows（PowerShell）
+New-Item -ItemType Directory -Force "$env:APPDATA\livesrc" | Out-Null
+Copy-Item config.example.toml "$env:APPDATA\livesrc\config.toml"
+```
+
+常用的几项如下：
+
 ```toml
 proxy = "http://127.0.0.1:7890"
 format = "hls"      # 默认封装格式偏好：flv 或 hls

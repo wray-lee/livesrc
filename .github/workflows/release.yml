@@ -63,7 +63,7 @@ jobs:
         run: |
           name="livesrc-${GITHUB_REF_NAME}-${{ matrix.target }}"
           mkdir "$name"
-          cp README.md README.ja.md README.zh-CN.md LICENSE "$name/"
+          cp README.md README.ja.md README.zh-CN.md LICENSE config.example.toml "$name/"
           if [[ "${{ matrix.target }}" == *windows* ]]; then
             cp "target/${{ matrix.target }}/release/livesrc.exe" "$name/"
             7z a "$name.zip" "$name" >/dev/null
