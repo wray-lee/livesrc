@@ -33,8 +33,9 @@ livesrc は単一の実行ファイルで、Rust で書かれています。す�
 | 快手 (Kuaishou) | `live.kuaishou.com/u/<ユーザー>`、`v.kuaishou.com` の短縮リンク | FLV、HLS |
 | YouTube | `watch?v=`、`youtu.be`、`/@handle`、`/@handle/live`、`/channel/<id>/live` | HLS（画質ごとに分割） |
 | Twitch | `twitch.tv/<チャンネル>` | HLS（解像度ごとのティアと audio_only を含む） |
+| Kick | `kick.com/<チャンネル>` | HLS（画質ごとに分割） |
 
-すべてのプラットフォームで `プラットフォーム:ルーム番号` の省略形を使えます（例: `huya:660000`、`twitch:dakotaz`）。プラットフォーム名には上の表の英語 id（`bilibili`、`douyu`、`huya`、`douyin`、`kuaishou`、`youtube`、`twitch`）を使います。数字だけの入力がどのプラットフォームか推測されることはありません。
+すべてのプラットフォームで `プラットフォーム:ルーム番号` の省略形を使えます（例: `huya:660000`、`twitch:dakotaz`）。プラットフォーム名には上の表の英語 id（`bilibili`、`douyu`、`huya`、`douyin`、`kuaishou`、`youtube`、`twitch`、`kick`）を使います。数字だけの入力がどのプラットフォームか推測されることはありません。
 
 ## インストール
 
@@ -64,7 +65,7 @@ livesrc <入力> [-F | --json] [-q 画質] [--line 回線] [--format flv|hls]
 
 ### 既定: URL を 1 行出力
 
-引数を付けない場合、stdout にはストリーム URL が 1 行だけ出力されるので、コマンドに直接埋め込めます。livesrc は最も高い画質を選びます。同じ画質では FLV を優先します（Twitch、YouTube は HLS のみ）。回線はプラットフォームが推奨する最初のものを使用します。
+引数を付けない場合、stdout にはストリーム URL が 1 行だけ出力されるので、コマンドに直接埋め込めます。livesrc は最も高い画質を選びます。同じ画質では FLV を優先します（Twitch、YouTube、Kick は HLS のみ）。回線はプラットフォームが推奨する最初のものを使用します。
 
 ```sh
 mpv $(livesrc https://www.douyu.com/24422)
@@ -161,7 +162,7 @@ mpv --referrer="$(jq -r '.headers.Referer // empty' <<<"$s")" \
 | `--line` | 回線名。`-F` に表示される名前を使います（例: `TX`） |
 | `--format` | `flv` または `hls` |
 
-`-q` だけを指定した場合、回線と形式は既定の規則で自動的に選ばれます。要求した画質が存在しないとき、livesrc はエラーを返し、別の画質に黙って置き換えることはありません。ビリビリ、斗魚、Twitch はエラー内に利用できる画質を列挙します。それ以外のプラットフォームでは `-F` で確認してください。
+`-q` だけを指定した場合、回線と形式は既定の規則で自動的に選ばれます。要求した画質が存在しないとき、livesrc はエラーを返し、別の画質に黙って置き換えることはありません。ビリビリ、斗魚、Twitch、Kick はエラー内に利用できる画質を列挙します。それ以外のプラットフォームでは `-F` で確認してください。
 
 ```sh
 livesrc -q 720 https://www.twitch.tv/dakotaz
@@ -188,7 +189,7 @@ if url=$(livesrc huya:660000); then mpv "$url"; elif [ $? -eq 3 ]; then echo "�
 ```console
 $ livesrc https://example.com/x
 error: unsupported input
-cause: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube)
+cause: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube, kick)
 hint: provide a room URL or shorthand like huya:660000
 ```
 
@@ -211,7 +212,7 @@ livesrc --cookies cookies.txt https://live.bilibili.com/545068
 
 ### プロキシ
 
-中国国内から YouTube、Twitch にアクセスするにはプロキシが必要です。優先度は高い順に:
+中国国内から YouTube、Twitch、Kick にアクセスするにはプロキシが必要です。優先度は高い順に:
 
 1. `--proxy http://127.0.0.1:7890`
 2. 設定ファイルの `proxy`
@@ -298,7 +299,7 @@ cargo clippy --all-targets -- -D warnings
 LIVESRC_HUYA_ROOM=660000 cargo test -p livesrc-core --test smoke_huya -- --ignored
 ```
 
-使える環境変数: `LIVESRC_BILIBILI_ROOM`、`LIVESRC_DOUYU_ROOM`、`LIVESRC_HUYA_ROOM`、`LIVESRC_DOUYIN_ROOM`、`LIVESRC_KUAISHOU_ROOM`、`LIVESRC_YOUTUBE_ROOM`、`LIVESRC_TWITCH_CHANNEL`。
+使える環境変数: `LIVESRC_BILIBILI_ROOM`、`LIVESRC_DOUYU_ROOM`、`LIVESRC_HUYA_ROOM`、`LIVESRC_DOUYIN_ROOM`、`LIVESRC_KUAISHOU_ROOM`、`LIVESRC_YOUTUBE_ROOM`、`LIVESRC_TWITCH_CHANNEL`、`LIVESRC_KICK_CHANNEL`。
 
 設計ドキュメント:
 

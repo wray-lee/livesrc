@@ -600,7 +600,6 @@ async fn twitch_429_fixture_retries_then_rate_limited() {
     assert_eq!(err.category(), Category::RateLimited, "err: {:?}", err);
 }
 
-
 /// config.example.toml stays in sync with the parser: as shipped it changes
 /// nothing, and uncommenting every setting line yields every key and platform.
 #[test]
@@ -647,7 +646,10 @@ fn config_path_precedence_and_fallback() {
         "USERPROFILE",
         "APPDATA",
     ];
-    struct Guard(Vec<(&'static str, Option<std::ffi::OsString>)>, std::path::PathBuf);
+    struct Guard(
+        Vec<(&'static str, Option<std::ffi::OsString>)>,
+        std::path::PathBuf,
+    );
     impl Drop for Guard {
         fn drop(&mut self) {
             for (k, v) in &self.0 {

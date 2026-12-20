@@ -8,6 +8,7 @@ mod douyu;
 pub mod error;
 pub mod hls;
 mod huya;
+mod kick;
 mod kuaishou;
 pub mod model;
 mod platform;
@@ -132,6 +133,7 @@ pub async fn extract(
         Arc::new(kuaishou::Kuaishou),
         Arc::new(douyin::Douyin),
         Arc::new(youtube::Youtube),
+        Arc::new(kick::Kick),
     ];
     let supported = platforms
         .iter()

@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "url_prefix": "https://kick.com/api/v2/channels/missingchannel",
+    "status": 404,
+    "body": "{\"error\":\"Not Found\",\"message\":\"Channel not found.\",\"status\":404}"
+  }
+]

@@ -73,7 +73,7 @@ pub fn parse_variants(text: &str) -> Vec<Variant> {
         if let Some(rest) = line.strip_prefix("#EXT-X-MEDIA:") {
             let attrs: HashMap<String, String> = split_attrs(rest).into_iter().collect();
             if let (Some(g), Some(n)) = (attrs.get("GROUP-ID"), attrs.get("NAME")) {
-                media_names.insert(g.clone(), unquote(n));
+                media_names.insert(unquote(g), unquote(n));
             }
         } else if let Some(rest) = line.strip_prefix("#EXT-X-STREAM-INF:") {
             pending = Some(split_attrs(rest).into_iter().collect());

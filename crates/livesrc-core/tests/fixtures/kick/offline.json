@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "url_prefix": "https://kick.com/api/v2/channels/nickmercs",
+    "status": 200,
+    "body": "{\"id\":6749815,\"slug\":\"nickmercs\",\"is_banned\":false,\"user\":{\"username\":\"NICKMERCS\"},\"livestream\":null}"
+  }
+]

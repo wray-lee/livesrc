@@ -31,3 +31,4 @@
 # kuaishou = "..."
 # youtube  = "..."
 # twitch   = "auth-token=..."
+# kick     = "session_token=..."

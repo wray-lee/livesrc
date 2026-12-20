@@ -302,6 +302,7 @@ fn run() -> i32 {
     }
     let proxy = resolve_proxy(args.proxy.clone(), cfg.proxy.clone());
     let mut builder = reqwest::Client::builder()
+        .http1_title_case_headers()
         .cookie_store(true)
         .gzip(true)
         .brotli(true);

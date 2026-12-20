@@ -33,8 +33,9 @@ livesrc is a single executable written in Rust. Every platform signature is reim
 | Kuaishou | `live.kuaishou.com/u/<user>`; `v.kuaishou.com` short links | FLV, HLS |
 | YouTube | `watch?v=`, `youtu.be`, `/@handle`, `/@handle/live`, `/channel/<id>/live` | HLS, split by quality |
 | Twitch | `twitch.tv/<channel>` | HLS, including each resolution tier and audio_only |
+| Kick | `kick.com/<channel>` | HLS, split by quality |
 
-All platforms accept the `platform:room` shorthand, for example `huya:660000` or `twitch:dakotaz`. The platform name is the English id: `bilibili`, `douyu`, `huya`, `douyin`, `kuaishou`, `youtube`, `twitch`. livesrc never guesses a platform from a bare number.
+All platforms accept the `platform:room` shorthand, for example `huya:660000` or `twitch:dakotaz`. The platform name is the English id: `bilibili`, `douyu`, `huya`, `douyin`, `kuaishou`, `youtube`, `twitch`, `kick`. livesrc never guesses a platform from a bare number.
 
 ## Installation
 
@@ -64,7 +65,7 @@ livesrc <input> [-F | --json] [-q quality] [--line line] [--format flv|hls]
 
 ### Default: print one URL
 
-With no options, stdout contains only the stream URL on a single line, so it can be embedded directly in a command. livesrc picks the highest quality; for the same quality it prefers FLV (Twitch and YouTube only have HLS), and it uses the first line recommended by the platform.
+With no options, stdout contains only the stream URL on a single line, so it can be embedded directly in a command. livesrc picks the highest quality; for the same quality it prefers FLV (Twitch, YouTube, and Kick only have HLS), and it uses the first line recommended by the platform.
 
 ```sh
 mpv $(livesrc https://www.douyu.com/24422)
@@ -155,7 +156,7 @@ mpv --referrer="$(jq -r '.headers.Referer // empty' <<<"$s")" \
 | `--line` | Line name as shown by `-F`, such as `TX` |
 | `--format` | `flv` or `hls` |
 
-When only `-q` is given, the line and format are chosen automatically by the default rules. If the requested quality does not exist, livesrc returns an error rather than silently substituting another one. Bilibili, Douyu, and Twitch list the available qualities in the error message; for other platforms, use `-F` to see them.
+When only `-q` is given, the line and format are chosen automatically by the default rules. If the requested quality does not exist, livesrc returns an error rather than silently substituting another one. Bilibili, Douyu, Twitch, and Kick list the available qualities in the error message; for other platforms, use `-F` to see them.
 
 ```sh
 livesrc -q 720 https://www.twitch.tv/dakotaz
@@ -182,7 +183,7 @@ Errors are written to stderr in three parts: error, cause, and hint.
 ```console
 $ livesrc https://example.com/x
 error: unsupported input
-cause: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube)
+cause: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube, kick)
 hint: provide a room URL or shorthand like huya:660000
 ```
 
@@ -205,7 +206,7 @@ Each platform only receives cookies for its own domain, so Bilibili login state 
 
 ### Proxy
 
-Accessing YouTube and Twitch from mainland China requires a proxy. Priority from highest to lowest:
+Accessing YouTube, Twitch, and Kick from mainland China requires a proxy. Priority from highest to lowest:
 
 1. `--proxy http://127.0.0.1:7890`
 2. `proxy` in the config file
@@ -292,7 +293,7 @@ Each platform also has a network smoke test that is skipped by default; the room
 LIVESRC_HUYA_ROOM=660000 cargo test -p livesrc-core --test smoke_huya -- --ignored
 ```
 
-Available variables: `LIVESRC_BILIBILI_ROOM`, `LIVESRC_DOUYU_ROOM`, `LIVESRC_HUYA_ROOM`, `LIVESRC_DOUYIN_ROOM`, `LIVESRC_KUAISHOU_ROOM`, `LIVESRC_YOUTUBE_ROOM`, `LIVESRC_TWITCH_CHANNEL`.
+Available variables: `LIVESRC_BILIBILI_ROOM`, `LIVESRC_DOUYU_ROOM`, `LIVESRC_HUYA_ROOM`, `LIVESRC_DOUYIN_ROOM`, `LIVESRC_KUAISHOU_ROOM`, `LIVESRC_YOUTUBE_ROOM`, `LIVESRC_TWITCH_CHANNEL`, `LIVESRC_KICK_CHANNEL`.
 
 Design documents:
 

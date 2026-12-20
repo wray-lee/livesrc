@@ -263,6 +263,7 @@ pub const PLATFORM_DOMAINS: &[(&str, &[&str])] = &[
     ("kuaishou", &["kuaishou.com", "ksapisrv.com", "gifshow.com"]),
     ("youtube", &["youtube.com", "google.com"]),
     ("twitch", &["twitch.tv", "ttvnw.net"]),
+    ("kick", &["kick.com"]),
 ];
 
 pub fn domain_matches(cookie_domain: &str, platform_id: &str) -> bool {

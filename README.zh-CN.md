@@ -33,8 +33,9 @@ livesrc 是单个可执行文件，用 Rust 编写，所有平台签名都用 Ru
 | 快手 | `live.kuaishou.com/u/<用户>`；`v.kuaishou.com` 短链 | FLV、HLS |
 | YouTube | `watch?v=`、`youtu.be`、`/@handle`、`/@handle/live`、`/channel/<id>/live` | HLS，按清晰度拆分 |
 | Twitch | `twitch.tv/<频道>` | HLS，包括各分辨率档位和 audio_only |
+| Kick | `kick.com/<频道>` | HLS，按清晰度拆分 |
 
-所有平台都支持 `平台:房间号` 简写，例如 `huya:660000`、`twitch:dakotaz`。平台名用上表各平台的英文 id：`bilibili`、`douyu`、`huya`、`douyin`、`kuaishou`、`youtube`、`twitch`。纯数字不会被猜测成任何平台。
+所有平台都支持 `平台:房间号` 简写，例如 `huya:660000`、`twitch:dakotaz`。平台名用上表各平台的英文 id：`bilibili`、`douyu`、`huya`、`douyin`、`kuaishou`、`youtube`、`twitch`、`kick`。纯数字不会被猜测成任何平台。
 
 ## 安装
 
@@ -64,7 +65,7 @@ livesrc <输入> [-F | --json] [-q 清晰度] [--line 线路] [--format flv|hls]
 
 ### 默认：输出一条地址
 
-不加参数时，stdout 只有一行流地址，方便直接嵌进命令里。livesrc 会选最高清晰度；同一清晰度下优先 FLV（Twitch、YouTube 只有 HLS）；线路用平台推荐的第一条。
+不加参数时，stdout 只有一行流地址，方便直接嵌进命令里。livesrc 会选最高清晰度；同一清晰度下优先 FLV（Twitch、YouTube、Kick 只有 HLS）；线路用平台推荐的第一条。
 
 ```sh
 mpv $(livesrc https://www.douyu.com/24422)
@@ -155,7 +156,7 @@ mpv --referrer="$(jq -r '.headers.Referer // empty' <<<"$s")" \
 | `--line` | 线路名，用 `-F` 里显示的名字，如 `TX` |
 | `--format` | `flv` 或 `hls` |
 
-只给 `-q` 时，线路和格式按默认规则自动选。要求的清晰度不存在时，livesrc 会报错，不会悄悄换成别的。哔哩哔哩、斗鱼和 Twitch 会在错误里列出可用的清晰度，其它平台请用 `-F` 查看。
+只给 `-q` 时，线路和格式按默认规则自动选。要求的清晰度不存在时，livesrc 会报错，不会悄悄换成别的。哔哩哔哩、斗鱼、Twitch 和 Kick 会在错误里列出可用的清晰度，其它平台请用 `-F` 查看。
 
 ```sh
 livesrc -q 720 https://www.twitch.tv/dakotaz
@@ -182,7 +183,7 @@ if url=$(livesrc huya:660000); then mpv "$url"; elif [ $? -eq 3 ]; then echo "�
 ```console
 $ livesrc https://example.com/x
 error: 不支持的输入
-原因: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube)
+原因: unsupported input: unrecognized live-room URL: https://example.com/x (supported platforms: twitch, huya, douyu, bilibili, kuaishou, douyin, youtube, kick)
 建议: 请提供直播间 URL 或形如 huya:660000 的简写
 ```
 
@@ -205,7 +206,7 @@ livesrc --cookies cookies.txt https://live.bilibili.com/545068
 
 ### 代理
 
-在国内访问 YouTube、Twitch 需要代理。优先级从高到低：
+在国内访问 YouTube、Twitch、Kick 需要代理。优先级从高到低：
 
 1. `--proxy http://127.0.0.1:7890`
 2. 配置文件里的 `proxy`
@@ -292,7 +293,7 @@ cargo clippy --all-targets -- -D warnings
 LIVESRC_HUYA_ROOM=660000 cargo test -p livesrc-core --test smoke_huya -- --ignored
 ```
 
-可用的变量：`LIVESRC_BILIBILI_ROOM`、`LIVESRC_DOUYU_ROOM`、`LIVESRC_HUYA_ROOM`、`LIVESRC_DOUYIN_ROOM`、`LIVESRC_KUAISHOU_ROOM`、`LIVESRC_YOUTUBE_ROOM`、`LIVESRC_TWITCH_CHANNEL`。
+可用的变量：`LIVESRC_BILIBILI_ROOM`、`LIVESRC_DOUYU_ROOM`、`LIVESRC_HUYA_ROOM`、`LIVESRC_DOUYIN_ROOM`、`LIVESRC_KUAISHOU_ROOM`、`LIVESRC_YOUTUBE_ROOM`、`LIVESRC_TWITCH_CHANNEL`、`LIVESRC_KICK_CHANNEL`。
 
 设计文档：
 
