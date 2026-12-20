@@ -636,3 +636,101 @@ fn config_example_parses() {
     assert_eq!(got, want);
     assert_eq!(c.credentials["douyu"], "dy_did=...; acf_auth=...");
 }
+
+#[test]
+fn config_path_precedence_and_fallback() {
+    use livesrc_core::config::{config_dir, config_path};
+    const VARS: &[&str] = &[
+        "LIVESRC_CONFIG",
+        "XDG_CONFIG_HOME",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+    ];
+    struct Guard(Vec<(&'static str, Option<std::ffi::OsString>)>, std::path::PathBuf);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            for (k, v) in &self.0 {
+                match v {
+                    Some(val) => std::env::set_var(k, val),
+                    None => std::env::remove_var(k),
+                }
+            }
+            let _ = std::fs::remove_dir_all(&self.1);
+        }
+    }
+    let root = std::env::temp_dir().join(format!("livesrc-cfg-prec-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let saved = VARS.iter().map(|&k| (k, std::env::var_os(k))).collect();
+    let _guard = Guard(saved, root.clone());
+    let clear = || {
+        for k in VARS {
+            std::env::remove_var(k);
+        }
+    };
+    let write_cfg = |base: &std::path::Path, color: &str| {
+        let f = base.join("livesrc").join("config.toml");
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, format!("color = \"{}\"\n", color)).unwrap();
+        f
+    };
+
+    let xdg = root.join("xdg");
+    let home = root.join("home");
+    let winhome = root.join("winhome");
+    let appdata = root.join("appdata");
+    let explicit = root.join("explicit.toml");
+
+    // Nothing set (or whitespace-only): fallback to relative config.toml
+    clear();
+    std::env::set_var("XDG_CONFIG_HOME", "   ");
+    std::env::set_var("HOME", "");
+    assert_eq!(config_dir(), None);
+    assert_eq!(config_path(), std::path::PathBuf::from("config.toml"));
+
+    // When no file exists yet, returns highest-priority set candidate
+    clear();
+    std::env::set_var("APPDATA", &appdata);
+    assert_eq!(config_path(), appdata.join("livesrc").join("config.toml"));
+    std::env::set_var("USERPROFILE", &winhome);
+    assert_eq!(
+        config_path(),
+        winhome.join(".config").join("livesrc").join("config.toml")
+    );
+    std::env::set_var("HOME", &home);
+    assert_eq!(
+        config_path(),
+        home.join(".config").join("livesrc").join("config.toml")
+    );
+    std::env::set_var("XDG_CONFIG_HOME", &xdg);
+    assert_eq!(config_path(), xdg.join("livesrc").join("config.toml"));
+
+    // Only APPDATA exists: falls through from missing XDG_CONFIG_HOME and ~/.config
+    let appdata_cfg = write_cfg(&appdata, "always");
+    assert_eq!(config_path(), appdata_cfg);
+    assert_eq!(Config::load().color.as_deref(), Some("always"));
+
+    // USERPROFILE/.config beats APPDATA when HOME is unset
+    let winhome_cfg = write_cfg(&winhome.join(".config"), "never");
+    std::env::remove_var("HOME");
+    assert_eq!(config_path(), winhome_cfg);
+    assert_eq!(Config::load().color.as_deref(), Some("never"));
+
+    // HOME/.config beats USERPROFILE/.config and APPDATA
+    std::env::set_var("HOME", &home);
+    assert_eq!(config_path(), appdata_cfg);
+    let home_cfg = write_cfg(&home.join(".config"), "auto");
+    assert_eq!(config_path(), home_cfg);
+    assert_eq!(Config::load().color.as_deref(), Some("auto"));
+
+    // XDG_CONFIG_HOME beats ~/.config and APPDATA when present
+    let xdg_cfg = write_cfg(&xdg, "always");
+    assert_eq!(config_path(), xdg_cfg);
+    assert_eq!(Config::load().color.as_deref(), Some("always"));
+
+    // LIVESRC_CONFIG wins with no fallback, even when the file does not exist
+    std::env::set_var("LIVESRC_CONFIG", &explicit);
+    assert_eq!(config_path(), explicit);
+    assert_eq!(Config::load(), Config::default());
+}

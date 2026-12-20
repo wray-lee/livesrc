@@ -1,9 +1,11 @@
 # livesrc config example. Every setting is optional.
 #
-# Copy this file to:
-#   Windows       %APPDATA%\livesrc\config.toml
-#   Linux, macOS  $XDG_CONFIG_HOME/livesrc/config.toml (unset: ~/.config/livesrc/config.toml)
-# or set LIVESRC_CONFIG to any path. Then remove the leading "# " from the
+# Lookup order (first existing file wins):
+#   1. LIVESRC_CONFIG env var (exact path, no fallback)
+#   2. $XDG_CONFIG_HOME/livesrc/config.toml
+#   3. ~/.config/livesrc/config.toml (uses HOME, then USERPROFILE on Windows)
+#   4. %APPDATA%\livesrc\config.toml (Windows)
+# Copy this file to one of those paths, then remove the leading "# " from the
 # lines you want to use.
 #
 # Once you fill in cookies, this file holds your logins. Keep it out of git.

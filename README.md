@@ -213,14 +213,16 @@ Accessing YouTube and Twitch from mainland China requires a proxy. Priority from
 
 ### Config file
 
-Locations:
+Locations (checked in order; first existing file wins):
 
-| System | Path |
+| Priority | Path |
 |---|---|
-| Windows | `%APPDATA%\livesrc\config.toml` |
-| Linux, macOS | `$XDG_CONFIG_HOME/livesrc/config.toml`, or `~/.config/livesrc/config.toml` when unset |
+| 1 | `LIVESRC_CONFIG` environment variable (exact path, no fallback) |
+| 2 | `$XDG_CONFIG_HOME/livesrc/config.toml` |
+| 3 | `~/.config/livesrc/config.toml` (uses `HOME`, then `USERPROFILE` on Windows) |
+| 4 | `%APPDATA%\livesrc\config.toml` (Windows) |
 
-If `XDG_CONFIG_HOME` is set, it takes precedence on every system. The `LIVESRC_CONFIG` environment variable directly specifies the config file path. Without a config file, everything works as usual.
+Without a config file, everything works as usual.
 
 The repo root has [`config.example.toml`](config.example.toml), which lists every supported key with a comment, all commented out. Copy it to the path above, then uncomment the lines you need:
 

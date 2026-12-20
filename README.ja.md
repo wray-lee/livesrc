@@ -219,14 +219,16 @@ livesrc --cookies cookies.txt https://live.bilibili.com/545068
 
 ### 設定ファイル
 
-場所:
+場所（上から順に探し、最初に見つかったファイルを使います）:
 
-| システム | パス |
+| 優先順 | パス |
 |---|---|
-| Windows | `%APPDATA%\livesrc\config.toml` |
-| Linux、macOS | `$XDG_CONFIG_HOME/livesrc/config.toml`。未設定の場合は `~/.config/livesrc/config.toml` |
+| 1 | 環境変数 `LIVESRC_CONFIG`（このパスのみ、フォールバックなし） |
+| 2 | `$XDG_CONFIG_HOME/livesrc/config.toml` |
+| 3 | `~/.config/livesrc/config.toml`（`HOME`、Windows で未設定時は `USERPROFILE`） |
+| 4 | `%APPDATA%\livesrc\config.toml`（Windows） |
 
-`XDG_CONFIG_HOME` が設定されている場合は、どのシステムでもそちらが優先されます。環境変数 `LIVESRC_CONFIG` を設定すると、設定ファイルのパスを直接指定できます。設定ファイルがなくても通常どおり動作します。
+設定ファイルがなくても通常どおり動作します。
 
 リポジトリ直下の [`config.example.toml`](config.example.toml) に、対応しているすべてのキーが説明コメント付きで、すべてコメントアウトした状態で載っています。上のパスにコピーしてから、使う行のコメントを外してください:
 

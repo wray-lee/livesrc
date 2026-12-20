@@ -213,14 +213,16 @@ livesrc --cookies cookies.txt https://live.bilibili.com/545068
 
 ### 配置文件
 
-位置：
+查找顺序（取第一个存在的文件）：
 
-| 系统 | 路径 |
+| 优先级 | 路径 |
 |---|---|
-| Windows | `%APPDATA%\livesrc\config.toml` |
-| Linux、macOS | `$XDG_CONFIG_HOME/livesrc/config.toml`，未设置时为 `~/.config/livesrc/config.toml` |
+| 1 | 环境变量 `LIVESRC_CONFIG`（直接指定路径，不 fallback） |
+| 2 | `$XDG_CONFIG_HOME/livesrc/config.toml` |
+| 3 | `~/.config/livesrc/config.toml`（读 `HOME`，Windows 上未设置时读 `USERPROFILE`） |
+| 4 | `%APPDATA%\livesrc\config.toml`（Windows） |
 
-如果设置了 `XDG_CONFIG_HOME`，所有系统都优先用它。设置环境变量 `LIVESRC_CONFIG` 可以直接指定配置文件路径。没有配置文件时一切照常工作。
+没有配置文件时一切照常工作。
 
 仓库根目录的 [`config.example.toml`](config.example.toml) 列出了所有支持的配置项，每项都带说明，并且全部注释掉了。把它复制到上面的路径，再去掉需要的那几行前面的注释：
 

@@ -84,9 +84,9 @@ impl Config {
         cfg
     }
 
-    /// Load from cfg_dir/livesrc/config.toml; missing/unreadable file = defaults.
+    /// Load from config_path(); missing/unreadable file = defaults.
     pub fn load() -> Config {
-        Self::load_from(&config_path_in(&None))
+        Self::load_from(&config_path())
     }
 
     /// Load from an explicit path (tests / LIVESRC_CONFIG). Missing = defaults.
@@ -98,37 +98,44 @@ impl Config {
     }
 }
 
-/// Config path: LIVESRC_CONFIG env var wins, else <config>/livesrc/config.toml.
+fn env_dir(name: &str) -> Option<PathBuf> {
+    let v = std::env::var_os(name)?;
+    if v.is_empty() || v.to_str().is_some_and(|s| s.trim().is_empty()) {
+        return None;
+    }
+    Some(PathBuf::from(v))
+}
+
+/// Config path: LIVESRC_CONFIG (no fallback), else <config_dir>/livesrc/config.toml.
 pub fn config_path() -> PathBuf {
-    if let Ok(p) = std::env::var("LIVESRC_CONFIG") {
-        if !p.trim().is_empty() {
-            return PathBuf::from(p);
-        }
+    if let Some(p) = env_dir("LIVESRC_CONFIG") {
+        return p;
     }
-    config_path_in(&None)
-}
-
-/// Platform config dir: APPDATA on Windows, XDG_CONFIG_HOME or ~/.config elsewhere.
-pub fn config_dir() -> Option<PathBuf> {
-    if let Ok(x) = std::env::var("XDG_CONFIG_HOME") {
-        if !x.trim().is_empty() {
-            return Some(PathBuf::from(x));
-        }
-    }
-    if let Ok(a) = std::env::var("APPDATA") {
-        if !a.trim().is_empty() {
-            return Some(PathBuf::from(a));
-        }
-    }
-    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))
-}
-
-fn config_path_in(d: &Option<PathBuf>) -> PathBuf {
-    let base = d.clone().or_else(config_dir);
-    match base {
+    match config_dir() {
         Some(b) => b.join("livesrc").join("config.toml"),
         None => PathBuf::from("config.toml"),
     }
+}
+
+/// Config dir precedence: XDG_CONFIG_HOME, ~/.config (HOME then USERPROFILE),
+/// then APPDATA. Returns the first dir containing livesrc/config.toml, or the
+/// highest-priority set dir when none exists yet.
+pub fn config_dir() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(x) = env_dir("XDG_CONFIG_HOME") {
+        candidates.push(x);
+    }
+    if let Some(h) = env_dir("HOME").or_else(|| env_dir("USERPROFILE")) {
+        candidates.push(h.join(".config"));
+    }
+    if let Some(a) = env_dir("APPDATA") {
+        candidates.push(a);
+    }
+    candidates
+        .iter()
+        .find(|d| d.join("livesrc").join("config.toml").is_file())
+        .cloned()
+        .or_else(|| candidates.into_iter().next())
 }
 fn strip_comment(line: &str) -> &str {
     let mut in_q = false;
